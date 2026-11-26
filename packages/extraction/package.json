@@ -1,5 +1,8 @@
 {
   "name": "@lomi/extraction",
   "private": true,
-  "type": "module"
+  "type": "module",
+  "dependencies": {
+    "unpdf": "^2.2.2"
+  }
 }
