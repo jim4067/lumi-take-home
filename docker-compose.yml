@@ -75,6 +75,8 @@ services:
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
       LLM_MODEL: ${LLM_MODEL:-claude-opus-5-5}
       WORKER_CONCURRENCY: ${WORKER_CONCURRENCY:-4}
+      LEASE_MS: ${LEASE_MS:-60000}
+      RECONCILE_EVERY_MS: ${RECONCILE_EVERY_MS:-15000}
     depends_on:
       migrate: { condition: service_completed_successfully }
     restart: unless-stopped

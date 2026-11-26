@@ -1,6 +1,6 @@
 # Backend agent brief
 
-You own everything except `apps/web/src/**`. Read first: `README.md` (the official brief; it is the source of truth), `docs/handoff/CONTRACT.md` (the API you must serve exactly), and `fixtures/`.
+You own everything except `apps/web/src/**`. Read first: `docs/BRIEF.md` (the official brief; it is the source of truth), `docs/handoff/CONTRACT.md` (the API you must serve exactly), and `fixtures/`.
 **Deadline: Sat 28 Nov 2026 23:59 UTC.** The interview digs into every decision below, so keep the reasoning visible in code comments and in the README.
 
 ## Stack (decided, don't relitigate)

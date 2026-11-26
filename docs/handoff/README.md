@@ -6,7 +6,7 @@
 | `BACKEND.md` | Backend agent: api, worker, packages, compose, README. |
 | `FRONTEND.md` | Frontend agent: `apps/web/src`, plus the README `## Frontend` section. |
 
-Full design rationale: the approved plan (architecture, decisions, and why) is summarised in BACKEND.md. The official brief is the root `README.md`, which stays the source of truth.
+Full design rationale: the approved plan (architecture, decisions, and why) is summarised in BACKEND.md. The official brief is `docs/BRIEF.md` (moved from the root README, unchanged), which stays the source of truth.
 
 ## Scaffold (run once, before starting the agents)
 Done: root `package.json` / `pnpm-workspace.yaml` / `turbo.json`, `apps/web` (create-vite, react-ts), `apps/api` (create-hono, nodejs), and empty `package.json` stubs for `apps/worker` and `packages/{contracts,domain,db,extraction}`.
