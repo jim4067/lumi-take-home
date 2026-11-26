@@ -1,5 +1,29 @@
 {
   "name": "@lomi/worker",
   "private": true,
-  "type": "module"
+  "type": "module",
+  "scripts": {
+    "dev": "node --env-file-if-exists=../../.env --watch src/index.ts",
+    "start": "node src/index.ts",
+    "typecheck": "tsc",
+    "lint": "oxlint -c ../../.oxlintrc.json src test",
+    "test": "vitest run",
+    "test:integration": "vitest run -c vitest.integration.config.ts"
+  },
+  "dependencies": {
+    "@lomi/contracts": "workspace:^",
+    "@lomi/db": "workspace:^",
+    "@lomi/domain": "workspace:^",
+    "@lomi/extraction": "workspace:^",
+    "@lomi/queue": "workspace:^",
+    "bullmq": "^6.7.10",
+    "drizzle-orm": "^0.45.4",
+    "pino": "^10.4.0"
+  },
+  "devDependencies": {
+    "@lomi/config": "workspace:^",
+    "@types/node": "^26.6.11",
+    "typescript": "~7.0.2",
+    "vitest": "^5.1.2"
+  }
 }

@@ -92,7 +92,7 @@ describe("addVersion", () => {
     const rs = await Promise.all(
       ["c2", "c3", "c4"].map((s) => addVersion(t.db, { documentId: "doc-c", bytes: bytes(s) })),
     );
-    expect(rs.map((r) => r!.version.versionNo).sort()).toEqual([2, 3, 4]);
+    expect(rs.map((r) => r!.version.versionNo).toSorted()).toEqual([2, 3, 4]);
     const active = await t.db
       .select()
       .from(documentVersions)
