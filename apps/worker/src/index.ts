@@ -11,6 +11,7 @@ import { Worker } from "bullmq";
 import { pino } from "pino";
 import { config } from "./config.ts";
 import { processVersion } from "./pipeline.ts";
+import { startReconciler } from "./reconcile.ts";
 
 const log = pino({ level: config.logLevel, base: { svc: "worker" } });
 const { db, close: closeDb } = createDb(config.databaseUrl, config.concurrency + 2);
@@ -48,11 +49,15 @@ worker.on("error", (err) => log.warn({ err }, "worker connection error"));
 
 log.info({ model: extractor.model, concurrency: config.concurrency }, "worker started");
 
+// Boot-time pass recovers anything a crash, restart or FLUSHALL left behind; then periodic.
+const stopReconciler = startReconciler({ db, queue, log }, config.reconcileEveryMs);
+
 let stopping = false;
 async function shutdown(signal: string) {
   if (stopping) return;
   stopping = true;
   log.info({ signal }, "shutting down: finishing active jobs (leases cover a hard kill)");
+  stopReconciler();
   await worker.close();
   await queue.close();
   await closeDb();

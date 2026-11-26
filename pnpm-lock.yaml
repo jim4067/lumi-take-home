@@ -104,6 +104,9 @@ importers:
       '@types/node':
         specifier: ^26.6.11
         version: 26.6.11
+      ioredis:
+        specifier: ^6.1.0
+        version: 6.1.0
       typescript:
         specifier: ~7.0.2
         version: 7.0.2
