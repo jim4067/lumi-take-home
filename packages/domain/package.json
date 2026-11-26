@@ -1,0 +1,5 @@
+{
+  "name": "@lomi/domain",
+  "private": true,
+  "type": "module"
+}
