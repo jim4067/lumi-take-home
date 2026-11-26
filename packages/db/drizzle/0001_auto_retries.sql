@@ -1,0 +1,1 @@
+ALTER TABLE "document_versions" ADD COLUMN "auto_retries" integer DEFAULT 0 NOT NULL;

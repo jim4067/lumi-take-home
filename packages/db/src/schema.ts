@@ -85,6 +85,9 @@ export const documentVersions = pgTable(
     textSha256: text("text_sha256"),
     /** Incremented on every claim; doubles as the fencing token for the final commit. */
     attempt: integer("attempt").notNull().default(0),
+    /** Automatic re-queues used (transient LLM errors, lost workers). Reset by a manual retry, so
+     *  the budget is per "try" while `attempt` stays monotonic for fencing. */
+    autoRetries: integer("auto_retries").notNull().default(0),
     /** A worker owns an `extracting` version only while this is in the future. */
     leaseExpiresAt: timestamp("lease_expires_at", { withTimezone: true }),
     lastError: text("last_error"),
