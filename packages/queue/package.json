@@ -1,0 +1,21 @@
+{
+  "name": "@lomi/queue",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc",
+    "lint": "oxlint -c ../../.oxlintrc.json src"
+  },
+  "dependencies": {
+    "bullmq": "^6.7.10",
+    "ioredis": "^6.1.0"
+  },
+  "devDependencies": {
+    "@lomi/config": "workspace:^",
+    "@types/node": "^26.6.11",
+    "typescript": "~7.0.2"
+  }
+}

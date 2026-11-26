@@ -124,6 +124,10 @@ export const extractionRuns = pgTable(
     model: text("model").notNull(),
     prompt: jsonb("prompt").notNull(),
     rawResponse: jsonb("raw_response"),
+    /** Parsed model fields (LlmField[]) on success: what the cache reuses, provider-agnostic. */
+    output: jsonb("output"),
+    /** Model that actually answered (differs from `model` when a server-side fallback served). */
+    servedBy: text("served_by"),
     status: runStatus("status").notNull(),
     error: text("error"),
     cacheHitOfRunId: uuid("cache_hit_of_run_id").references((): AnyPgColumn => extractionRuns.id),
