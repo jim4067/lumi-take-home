@@ -8,7 +8,9 @@
     "typecheck": "turbo run typecheck",
     "test": "turbo run test",
     "format": "oxfmt",
-    "format:check": "oxfmt --check"
+    "format:check": "oxfmt --check",
+    "check": "turbo run format:check lint typecheck test build",
+    "test:integration": "turbo run test:integration --concurrency=1"
   },
   "devDependencies": {
     "oxfmt": "^0.80.0",
