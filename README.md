@@ -203,4 +203,19 @@ A review carries over to version N+1 **iff the new value equals the old value (c
 
 ## Frontend
 
-_Written by the frontend agent: polling and caching strategy, optimistic updates, the five-second layout, and what was cut._
+For frontend-only development, run `pnpm --filter @lomi/web dev`; Vite listens on `5173` and proxies relative `/api` requests to `localhost:3000`. To use the schema-validated, stateful fixture API instead, run `VITE_MOCK=1 pnpm --filter @lomi/web dev`. Mock mode is development-only and is never enabled by default.
+
+### Data and interaction decisions
+
+- **Polling fits this workload.** TanStack Query polls every 1.5 seconds only while `isActive` reports a queued/extracting current version, then stops. Window-focus refetching stays on, and GET responses remain ETag/304-friendly without custom client cache headers.
+- **Cache keys match the domain:** `["documents"]` and `["document", id, versionNo ?? "current"]`. Current data has a five-second stale time; historical versions are immutable with `staleTime: Infinity`. Hover/focus prefetches details, and version changes keep previous data until the requested version arrives.
+- **Every response crosses one schema boundary.** `apps/web/src/lib/api.ts` parses successes and errors with `@lomi/contracts`; the UI does not define parallel API types.
+- **Reviews and uploads feel immediate.** Review mutations patch effective values, review metadata, and progress in current-detail cache variants, then invalidate the list/detail. Errors restore the exact snapshots and announce the API message; a 409 also refetches and offers the latest version. Uploads add a queued placeholder, replace it with the server response, and surface duplicate/superseded outcomes.
+
+### The five-second layout
+
+The queue sorts failed, unreviewed, active, then completed documents and exposes pending/active totals before the table. Status is always written as well as coloured, and segmented progress includes approved, corrected, carried-over, and pending counts. On the detail screen, the attention banner, version, and progress stay above the fold; changed values and unresolved gaps sort first. Effective values sit beside quotes, previous/current diffs retain the earlier review, and a linked source pane highlights every evidence offset. Mobile stacks the same content rather than hiding it.
+
+Only first loads use matching skeletons. Background polls do not replace content, uploads/reviews update in place, and old-version switches avoid blank flashes. Forms have labelled fields and inline validation; focus indicators, reduced-motion handling, error recovery, empty states, and keyboard review (`j`/`k`, `a`, `c`, `Escape`) are included.
+
+Run the frontend checks with `pnpm --filter @lomi/web test`, `typecheck`, `lint`, and `build`. Vitest covers attention ordering/banner copy, overlapping and adjacent highlights, polling shutdown, and optimistic cache rollback through MSW. Bulk approval, field creation, and client-side virtualization were cut in favour of the complete review/re-extraction path.
