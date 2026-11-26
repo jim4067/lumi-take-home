@@ -110,6 +110,33 @@ Short, written for an engineer joining the project:
 - What you cut for time, and what you'd do next.
 - Anything you'd change at 10,000 documents.
 
+## Frontend
+
+### Run it and what to click
+
+The production app is served at `http://localhost:8080` by `docker compose up`. For frontend-only development, run `pnpm install` and `pnpm --filter @lomi/web dev`; Vite listens on `5173` and proxies relative `/api` requests to `localhost:3000`. To use the schema-validated, stateful fixture API instead, run `VITE_MOCK=1 pnpm --filter @lomi/web dev`. Mock mode is development-only and is never enabled by default.
+
+Open **Invoice — Meridian Office Supplies**, approve its five values, then choose **New version** and upload `fixtures/documents/invoice-001.v2.pdf`. The new detail view puts the changed due date and total first, preserves the other three reviews as carried over, and keeps v1 readable and read-only. Select any evidence highlight to locate its value; keyboard reviewers can use `j`/`k`, `a`, `c`, and `Escape`.
+
+### Data and interaction decisions
+
+- **Polling fits this workload.** A version changes only two or three times over a few seconds, so SSE or WebSockets would add infrastructure without improving the review experience. TanStack Query polls every 1.5 seconds only while `isActive` reports a queued/extracting current version, then stops. Window-focus refetching stays on. GET responses remain ETag/304-friendly without custom client cache headers.
+- **Cache keys match the domain:** `['documents']` and `['document', id, versionNo ?? 'current']`. Current data has a five-second stale time; historical versions become immutable with `staleTime: Infinity`. Hover/focus prefetches details, and version changes keep previous data until the requested version arrives.
+- **Every response crosses one schema boundary.** `src/lib/api.ts` parses successes and errors with `@lomi/contracts`; the UI does not define parallel API types.
+- **Reviews and uploads feel immediate.** Review mutations patch effective values, review metadata, and progress in all current-detail cache variants, then invalidate the list/detail. Errors restore the exact snapshots and announce the API message; a 409 also refetches and offers the latest version. Uploads add a queued placeholder, replace it with the server response, and surface duplicate/superseded outcomes.
+
+### The five-second layout
+
+The queue sorts failed, unreviewed, active, then completed documents and exposes pending/active totals before the table. Status is always written as well as coloured, and segmented progress includes approved, corrected, carried-over, and pending counts. On the detail screen, the attention banner, version, and progress stay above the fold; changed values and unresolved gaps sort first. Effective values sit beside quotes, previous/current diffs retain the earlier review, and a linked source pane highlights every evidence offset. Mobile stacks the same content rather than hiding it.
+
+Only first loads use matching skeletons. Background polls do not replace content, uploads/reviews update in place, and old-version switches avoid blank flashes. Forms have labelled fields and inline validation; focus indicators, 40px controls, reduced-motion handling, error recovery, empty states, and keyboard review are included.
+
+### Checks and deliberate cuts
+
+Run `pnpm --filter @lomi/web test`, `typecheck`, `lint`, and `build`. Vitest covers attention ordering/banner copy, overlapping and adjacent highlights, polling shutdown, and optimistic cache rollback through MSW.
+
+There is no authentication or reviewer identity in the contract, so the UI does not invent user attribution. Bulk approval, field creation, and client-side virtualization were cut in favour of the complete review/re-extraction path. At 10,000 documents, move filtering/sorting and pagination to the API and add virtualized values/source rendering; the present query keys and screen boundaries can remain.
+
 ## Rules
 
 - **AI coding tools are allowed and expected** — we use them daily. You own every line you submit: the interview digs into your design decisions, and "the AI wrote that part" is not an answer we can hire on. You should submit your coding agent session logs along with the code.
