@@ -1,6 +1,11 @@
-# Step 2 of the backend plan: infrastructure only. api / worker / migrate / web are added in step 9.
-# Host ports are offset (55432, 56379) so they don't collide with a locally installed Postgres/Redis.
+# `docker compose up` starts everything: postgres, redis, migrations + seed, api, worker, web.
+# Open http://localhost:8080. Put ANTHROPIC_API_KEY in .env (without it, extractions fail
+# visibly with "ANTHROPIC_API_KEY is not set" and can be retried after adding it).
 name: lomi
+
+x-node-env: &node-env
+  DATABASE_URL: postgres://lomi:lomi@postgres:5432/lomi
+  REDIS_URL: redis://redis:6379
 
 services:
   postgres:
@@ -28,6 +33,58 @@ services:
       interval: 2s
       timeout: 3s
       retries: 30
+    restart: unless-stopped
+
+  migrate:
+    image: lomi/worker:local
+    build: { context: ., target: node, args: { APP: worker } }
+    command: ["node", "src/migrate-and-seed.ts"]
+    environment: *node-env
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+    restart: "no"
+
+  api:
+    image: lomi/api:local
+    build: { context: ., target: node, args: { APP: api } }
+    environment:
+      <<: *node-env
+      PORT: "3000"
+    ports: ["${API_HOST_PORT:-3000}:3000"]
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://localhost:3000/api/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))",
+        ]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  worker:
+    image: lomi/worker:local
+    build: { context: ., target: node, args: { APP: worker } }
+    environment:
+      <<: *node-env
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      LLM_MODEL: ${LLM_MODEL:-claude-opus-5-5}
+      WORKER_CONCURRENCY: ${WORKER_CONCURRENCY:-4}
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+    restart: unless-stopped
+
+  web:
+    image: lomi/web:local
+    build: { context: ., target: web, args: { APP: web } }
+    ports: ["${WEB_HOST_PORT:-8080}:80"]
+    depends_on:
+      api: { condition: service_healthy }
     restart: unless-stopped
 
 volumes:
