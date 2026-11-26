@@ -1,5 +1,22 @@
 {
   "name": "@lomi/domain",
   "private": true,
-  "type": "module"
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc",
+    "lint": "oxlint -c ../../.oxlintrc.json src test",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@lomi/contracts": "workspace:^"
+  },
+  "devDependencies": {
+    "@lomi/config": "workspace:^",
+    "@types/node": "^26.6.11",
+    "typescript": "~7.0.2",
+    "vitest": "^5.1.2"
+  }
 }
