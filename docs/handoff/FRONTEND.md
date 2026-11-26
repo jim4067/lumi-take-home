@@ -1,6 +1,6 @@
 # Frontend agent brief
 
-You own `apps/web/src/**`, `apps/web/index.html`, `apps/web/vite.config.ts`, and the web app's own `package.json` dependencies. Don't edit `packages/*`, other apps, compose, or Dockerfiles; ask the BE side instead. Read first: `README.md` §4 (the official UI requirements), `docs/handoff/CONTRACT.md` (the API and types you consume), and `fixtures/`.
+You own `apps/web/src/**`, `apps/web/index.html`, `apps/web/vite.config.ts`, and the web app's own `package.json` dependencies. Don't edit `packages/*`, other apps, compose, or Dockerfiles; ask the BE side instead. Read first: `docs/BRIEF.md` §4 (the official UI requirements), `docs/handoff/CONTRACT.md` (the API and types you consume), and `fixtures/`.
 **Deadline: Sat 28 Nov 2026 23:59 UTC.**
 
 ## Stack (decided)
