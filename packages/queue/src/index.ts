@@ -44,20 +44,33 @@ export function createExtractQueue(connection: ConnectionOptions = redisConnecti
 
 export type ExtractQueue = ReturnType<typeof createExtractQueue>;
 
-/** Best-effort enqueue. Never throws: if Redis is unavailable the version stays `queued` in
- *  Postgres and the reconciler enqueues it on its next tick. */
+/**
+ * Best-effort enqueue. Never throws and never hangs: if Redis is unreachable BullMQ would wait for
+ * the connection indefinitely, so we cap it. On failure the version simply stays `queued` in
+ * Postgres and the reconciler enqueues it on its next tick, so an upload stays instant even with
+ * Redis down.
+ */
 export async function enqueueExtraction(
   queue: ExtractQueue,
   job: ExtractJobData,
-  opts: { delayMs?: number } = {},
+  opts: { delayMs?: number; timeoutMs?: number } = {},
 ): Promise<boolean> {
+  let timer: NodeJS.Timeout | undefined;
+  const timeout = new Promise<false>((resolve) => {
+    timer = setTimeout(() => resolve(false), opts.timeoutMs ?? 1_000);
+  });
   try {
-    await queue.add("extract", job, {
-      jobId: extractJobId(job.versionId, job.attempt),
-      delay: opts.delayMs ?? 0,
-    });
-    return true;
+    const added = queue
+      .add("extract", job, {
+        jobId: extractJobId(job.versionId, job.attempt),
+        delay: opts.delayMs ?? 0,
+      })
+      .then(() => true as const);
+    added.catch(() => {}); // a late rejection after the timeout must not become unhandled
+    return await Promise.race([added, timeout]);
   } catch {
     return false;
+  } finally {
+    clearTimeout(timer);
   }
 }

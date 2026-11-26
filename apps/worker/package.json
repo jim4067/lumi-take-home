@@ -23,6 +23,7 @@
   "devDependencies": {
     "@lomi/config": "workspace:^",
     "@types/node": "^26.6.11",
+    "ioredis": "^6.1.0",
     "typescript": "~7.0.2",
     "vitest": "^5.1.2"
   }
