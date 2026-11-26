@@ -8,7 +8,8 @@
     "typecheck": "tsc",
     "lint": "oxlint -c ../../.oxlintrc.json src test",
     "test": "vitest run",
-    "test:integration": "vitest run -c vitest.integration.config.ts"
+    "test:integration": "vitest run -c vitest.integration.config.ts",
+    "migrate-and-seed": "node --env-file-if-exists=../../.env src/migrate-and-seed.ts"
   },
   "dependencies": {
     "@lomi/contracts": "workspace:^",
@@ -18,7 +19,8 @@
     "@lomi/queue": "workspace:^",
     "bullmq": "^6.7.10",
     "drizzle-orm": "^0.45.4",
-    "pino": "^10.4.0"
+    "pino": "^10.4.0",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@lomi/config": "workspace:^",
