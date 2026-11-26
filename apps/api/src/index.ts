@@ -1,18 +1,27 @@
 import { serve } from "@hono/node-server";
-import { Hono } from "hono";
+import { createDb } from "@lomi/db";
+import { createExtractQueue } from "@lomi/queue";
+import { createApp } from "./app.ts";
 
-const app = new Hono();
+const port = Number(process.env.PORT ?? 3000);
+const { db, close } = createDb(process.env.DATABASE_URL);
+const queue = createExtractQueue();
+queue.on("error", (err) => console.warn("redis:", err.message)); // uploads keep working; reconciler repairs
 
-app.get("/", (c) => {
-  return c.text("Hello Hono!");
+const app = createApp({
+  db,
+  queue,
+  corsOrigins: process.env.NODE_ENV === "production" ? [] : ["http://localhost:5173"],
+  onEnqueueFailed: (id) => console.warn(`enqueue failed for ${id}; left queued for the reconciler`),
 });
 
-serve(
-  {
-    fetch: app.fetch,
-    port: 3000,
-  },
-  (info) => {
-    console.log(`Server is running on http://localhost:${info.port}`);
-  },
+const server = serve({ fetch: app.fetch, port }, (info) =>
+  console.log(`api listening on :${info.port}`),
 );
+
+for (const sig of ["SIGTERM", "SIGINT"] as const) {
+  process.on(sig, () => {
+    server.close();
+    void Promise.allSettled([queue.close(), close()]).then(() => process.exit(0));
+  });
+}
