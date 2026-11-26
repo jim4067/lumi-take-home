@@ -1,0 +1,7 @@
+{
+  "name": "@lomi/config",
+  "private": true,
+  "files": [
+    "tsconfig.node.json"
+  ]
+}

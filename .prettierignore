@@ -1,0 +1,6 @@
+# read by oxfmt
+fixtures/
+pnpm-lock.yaml
+README.md
+jd.md
+docs/

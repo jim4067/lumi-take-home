@@ -4,13 +4,21 @@ You own everything except `apps/web/src/**`. Read first: `README.md` (the offici
 **Deadline: Sat 28 Nov 2026 23:59 UTC.** The interview digs into every decision below, so keep the reasoning visible in code comments and in the README.
 
 ## Stack (decided, don't relitigate)
-- **pnpm workspaces + Turborepo. Node 22 LTS runtime.** The brief requires pnpm/yarn and Node.js. Keep the code Web-standard (Hono, `fetch`, `crypto.subtle` or `node:crypto`) so a Bun swap stays a one-line entrypoint change.
+- **pnpm workspaces + Turborepo. Node 24 LTS runtime** (`node:24-slim` in Docker). The brief requires pnpm/yarn and Node.js. Keep the code Web-standard (Hono, `fetch`, `crypto.subtle` or `node:crypto`) so a Bun swap stays a one-line entrypoint change.
+- **Toolchain: oxc/VoidZero, no tsx/esbuild/eslint/prettier.**
+  - **Node native type stripping** runs `.ts` directly: `node --watch src/index.ts` for dev, `node src/index.ts` in prod. There's no build step for api/worker/packages.
+    - Packages export their `src/index.ts` (`"exports": { ".": "./src/index.ts" }`). Relative imports use explicit `.ts` extensions.
+    - **Erasable syntax only**: no `enum`, `namespace`, or constructor parameter properties. Use `as const` objects and zod enums instead; `erasableSyntaxOnly` in `@lomi/config/tsconfig.node.json` enforces it.
+  - `tsc` (TypeScript 7) is **type-check only** (`"typecheck": "tsc"`; the shared config sets `noEmit`).
+  - **oxlint**: every package's `"lint"` is `oxlint -c ../../.oxlintrc.json src`.
+  - **oxfmt**: `pnpm format` / `pnpm format:check` at the root.
+  - Vite 8 (Rolldown) for web.
 - **Hono** on `@hono/node-server`, with `@hono/zod-validator`.
 - **Drizzle ORM** + `drizzle-kit` migrations, using the `pg` driver.
 - **BullMQ** on Redis.
 - **unpdf** for PDF→text.
 - **Anthropic SDK** (`@anthropic-ai/sdk`), `client.messages.parse()` with `zodOutputFormat` (from `@anthropic-ai/sdk/helpers/zod`). The model comes from env `LLM_MODEL`, default `claude-opus-5-5`, with `output_config: { effort: "low" }`. Don't set `temperature`, `budget_tokens`, or `thinking: {type:"disabled"}`; those return 400 on this model. Check `stop_reason` before reading content (`refusal` / `max_tokens` → failed run).
-- **Vitest** for tests.
+- **Vitest** for tests (VoidZero; runs `.ts` via Vite, so no build is needed first).
 
 ## Packages you own
 ```
@@ -20,7 +28,7 @@ packages/contracts/  Create FIRST, verbatim from CONTRACT.md. The FE agent impor
 packages/domain/     Pure functions only: no IO, no db, no network. Holds the hard logic + most tests.
 packages/db/         Drizzle schema, migrations, client factory, seed script.
 packages/extraction/ pdfToText(), LlmExtractor interface, AnthropicExtractor, FakeExtractor (for tests), prompt builder + prompt_hash.
-packages/config/      Create small shared tsconfig + oxlint/eslint presets (no turbo template was used; root has only package.json, pnpm-workspace.yaml, turbo.json).
+packages/config/     EXISTS: tsconfig.node.json (extend it from every Node package). Root .oxlintrc.json / .oxfmtrc.json exist too.
 docker-compose.yml, Dockerfile(s), turbo.json, root package.json, README.md
 ```
 Package scope: `@lomi/*`. `turbo.json` must wire `build` (dependsOn `^build`, outputs `dist/**`), `typecheck`, `lint`, `test` (dependsOn `^build`), and `dev` (persistent, no cache). The brief says the pipeline must "actually do something".

@@ -4,6 +4,7 @@ You own `apps/web/src/**`, `apps/web/index.html`, `apps/web/vite.config.ts`, and
 **Deadline: Sat 28 Nov 2026 23:59 UTC.**
 
 ## Stack (decided)
+- Toolchain: **Vite 8 (Rolldown)**, **oxlint** (`apps/web/.oxlintrc.json` extends the root config), **oxfmt** (`pnpm format` at the root), **Vitest**. No eslint or prettier.
 - **Vite + React + TypeScript**, **TanStack Query v5**, **TanStack Router** (or React Router if it's faster for you; just be consistent), **Tailwind** (+ shadcn/ui primitives if you like).
 - Types and runtime validation come from `@lomi/contracts` (`workspace:*`). Parse every response with the contract schema in a single `api.ts` fetch wrapper. Never hand-write API types.
 - Dev: `vite.config.ts` proxies `/api` → `http://localhost:3000`. Production: nginx serves `dist/` with the same `/api` proxy (BE owns that config). Use only relative `/api/...` URLs.
