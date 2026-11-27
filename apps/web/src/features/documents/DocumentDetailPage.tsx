@@ -127,7 +127,9 @@ export function DocumentDetailPage() {
 
   const approve = useCallback(
     (value: Value) => {
-      if (!canReview || value.reviewStatus === "approved") return;
+      // Carried-over reviews are already decided; re-approving would erase their provenance.
+      if (!canReview || value.reviewStatus === "approved" || value.reviewStatus === "carried_over")
+        return;
       review.mutate({ value, review: { action: "approve" } });
     },
     [canReview, review],

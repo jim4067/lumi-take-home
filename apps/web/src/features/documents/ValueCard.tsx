@@ -287,16 +287,22 @@ export function ValueCard({
 
       {canReview && !correcting && (
         <div className="mt-5 flex flex-wrap gap-2 border-t border-line pt-4">
-          <Button
-            size="sm"
-            variant="primary"
-            onClick={onApprove}
-            disabled={saving || value.reviewStatus === "approved"}
-            loading={saving}
-          >
-            <Check className="size-4" aria-hidden="true" />
-            {isGap ? "Confirm absent" : value.reviewStatus === "approved" ? "Approved" : "Approve"}
-          </Button>
+          {value.reviewStatus !== "carried_over" && (
+            <Button
+              size="sm"
+              variant="primary"
+              onClick={onApprove}
+              disabled={saving || value.reviewStatus === "approved"}
+              loading={saving}
+            >
+              <Check className="size-4" aria-hidden="true" />
+              {isGap
+                ? "Confirm absent"
+                : value.reviewStatus === "approved"
+                  ? "Approved"
+                  : "Approve"}
+            </Button>
+          )}
           <Button size="sm" onClick={onCorrectStart} disabled={saving}>
             <Pencil className="size-3.5" aria-hidden="true" />
             {isGap ? "Supply value" : "Correct"}
