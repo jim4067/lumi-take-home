@@ -2,6 +2,7 @@ import { DocumentDetail, DocumentSummary, type ReviewRequest, type Value } from 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useToast } from "../components/toast-context";
 import { api, ApiRequestError } from "./api";
+import { documentQueryOptions } from "./queries";
 
 interface ReviewVariables {
   value: Value;
@@ -231,9 +232,5 @@ export function useRetryDocument(documentId: string) {
 }
 
 export function prefetchDocument(queryClient: ReturnType<typeof useQueryClient>, id: string) {
-  void queryClient.prefetchQuery({
-    queryKey: ["document", id, "current"],
-    queryFn: () => api.getDocument(id),
-    staleTime: 5000,
-  });
+  void queryClient.prefetchQuery(documentQueryOptions(id));
 }

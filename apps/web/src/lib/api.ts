@@ -39,12 +39,11 @@ async function request<T>(path: string, schema: z.ZodType<T>, init?: RequestInit
   if (!response.ok) {
     const body: unknown = await response.json().catch(() => null);
     const parsed = ApiError.safeParse(body);
-    const message =
-      response.status === 409
+    const message = parsed.success
+      ? parsed.data.error.message
+      : response.status === 409
         ? "This version is no longer current"
-        : parsed.success
-          ? parsed.data.error.message
-          : `The request failed (${response.status}). Please try again.`;
+        : `The request failed (${response.status}). Please try again.`;
     throw new ApiRequestError(
       message,
       response.status,
