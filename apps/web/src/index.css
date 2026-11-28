@@ -1,33 +1,64 @@
+@import "@fontsource-variable/inter";
+@import "@fontsource-variable/jetbrains-mono";
+@import "@fontsource-variable/source-serif-4";
 @import "tailwindcss";
 
+/*
+ * Review workstation palette: warm paper neutrals, ink-black primary, one blue for
+ * selection/focus, and four status hues that always travel with an icon + label.
+ */
 @theme {
-  --color-canvas: #f5f6f8;
+  --color-canvas: #f3f2ee;
   --color-surface: #ffffff;
-  --color-paper: #fbfcfe;
-  --color-ink: #172036;
-  --color-muted: #586477;
-  --color-source: #344054;
-  --color-subtle: #edf0f4;
-  --color-line: #d9dee7;
-  --color-accent: #3157c8;
-  --color-accent-hover: #26469f;
-  --color-accent-soft: #eaf0ff;
-  --color-success: #13705a;
-  --color-success-soft: #e9f6f0;
-  --color-warning: #855000;
-  --color-warning-soft: #fff5dc;
-  --color-danger: #b42318;
-  --color-danger-hover: #8f1d14;
-  --color-danger-soft: #fff0ee;
-  --color-carried: #98a2b3;
-  --color-highlight: #fff0b3;
-  --color-highlight-strong: #eac54f;
-  --font-sans: "Avenir Next", "Segoe UI", Inter, Helvetica, Arial, sans-serif;
-  --font-mono: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+  --color-paper: #fffefb;
+  --color-sunken: #ecebe6;
+  --color-ink: #191917;
+  --color-ink-soft: #2e2e2b;
+  --color-muted: #6c6b65;
+  --color-faint: #9a9890;
+  --color-source: #2b2b28;
+  --color-subtle: #efeee9;
+  --color-line: #e3e1da;
+  --color-line-strong: #d0cec5;
+
+  --color-accent: #2f54eb;
+  --color-accent-hover: #2442c4;
+  --color-accent-soft: #edf1ff;
+
+  --color-pending: #b45309;
+  --color-pending-soft: #fdf3e3;
+  --color-pending-mark: #fbdfa9;
+  --color-success: #15803d;
+  --color-success-soft: #eaf6ee;
+  --color-success-mark: #c4e8cf;
+  --color-corrected: #6d28d9;
+  --color-corrected-soft: #f3edfd;
+  --color-corrected-mark: #ddd0f8;
+  --color-carried: #8a8880;
+  --color-carried-soft: #f1f0ec;
+  --color-carried-mark: #e2e0d8;
+  --color-danger: #c2281d;
+  --color-danger-hover: #9f1f16;
+  --color-danger-soft: #fdeeec;
+
+  /* aliases kept for older class names */
+  --color-warning: #b45309;
+  --color-warning-soft: #fdf3e3;
+  --color-highlight: #fbdfa9;
+  --color-highlight-strong: #f3c56b;
+
+  --font-sans: "Inter Variable", "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-serif: "Source Serif 4 Variable", "Source Serif Pro", Georgia, serif;
+  --font-mono: "JetBrains Mono Variable", "JetBrains Mono", ui-monospace, monospace;
+
+  --shadow-sheet: 0 1px 2px rgb(25 25 23 / 0.04), 0 8px 24px -6px rgb(25 25 23 / 0.1);
+  --shadow-card: 0 1px 2px rgb(25 25 23 / 0.05);
+  --shadow-pop: 0 12px 40px -8px rgb(25 25 23 / 0.25);
 }
 
 :root {
   font-family: var(--font-sans);
+  font-feature-settings: "cv11", "ss01", "ss03";
   color: var(--color-ink);
   background: var(--color-canvas);
   font-synthesis: none;
@@ -38,7 +69,8 @@
 }
 
 * {
-  scrollbar-color: var(--color-line) transparent;
+  scrollbar-color: var(--color-line-strong) transparent;
+  scrollbar-width: thin;
 }
 
 body {
@@ -57,17 +89,44 @@ textarea,
 }
 
 :focus-visible {
-  outline: 3px solid var(--color-accent);
-  outline-offset: 3px;
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
 }
 
 ::selection {
   color: var(--color-ink);
-  background: var(--color-highlight);
+  background: var(--color-accent-soft);
 }
 
 dialog:not([open]) {
   display: none;
+}
+
+dialog[open] {
+  animation: dialog-in 160ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+dialog::backdrop {
+  background: rgb(25 25 23 / 0.4);
+  backdrop-filter: blur(2px);
+}
+
+@keyframes dialog-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.985);
+  }
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
+.animate-rise {
+  animation: rise 240ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
 }
 
 pre button {
@@ -79,8 +138,28 @@ pre button {
   vertical-align: baseline;
 }
 
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Lined-paper texture behind the source sheet */
+.paper-sheet {
+  background-color: var(--color-paper);
+  background-image: linear-gradient(
+    to right,
+    transparent 2.75rem,
+    rgb(194 65 12 / 0.2) 2.75rem,
+    rgb(194 65 12 / 0.2) calc(2.75rem + 1px),
+    transparent calc(2.75rem + 1px)
+  );
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
+  }
+  dialog[open],
+  .animate-rise {
+    animation: none;
   }
 }

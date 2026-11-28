@@ -42,3 +42,14 @@ export function formatFileSize(bytes: number) {
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
+
+const relativeFormatter = new Intl.RelativeTimeFormat("en-US", { numeric: "auto" });
+
+export function formatRelative(iso: string, now = Date.now()) {
+  const seconds = Math.round((new Date(iso).getTime() - now) / 1000);
+  const abs = Math.abs(seconds);
+  if (abs < 45) return "just now";
+  if (abs < 3600) return relativeFormatter.format(Math.round(seconds / 60), "minute");
+  if (abs < 86400) return relativeFormatter.format(Math.round(seconds / 3600), "hour");
+  return relativeFormatter.format(Math.round(seconds / 86400), "day");
+}

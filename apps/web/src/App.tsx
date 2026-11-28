@@ -49,11 +49,13 @@ function NotFoundPage() {
   return (
     <div className="py-24 text-center">
       <p className="text-sm font-semibold text-accent">404</p>
-      <h1 className="mt-2 text-3xl font-semibold text-ink">That page is not in this file.</h1>
+      <h1 className="mt-2 font-serif text-3xl font-semibold text-ink">
+        That page is not in this file.
+      </h1>
       <p className="mt-3 text-sm text-muted">Return to the review queue to find your documents.</p>
       <Link
         to="/"
-        className="mt-6 inline-flex min-h-10 items-center rounded-lg bg-accent px-4 py-2.5 text-sm font-semibold text-white"
+        className="mt-6 inline-flex h-9 items-center rounded-md bg-ink px-3.5 text-sm font-medium text-white"
       >
         Back to documents
       </Link>
@@ -69,27 +71,33 @@ export default function App() {
         <ToastProvider>
           <BrowserRouter>
             <div className="min-h-screen bg-canvas">
-              <header className="border-b border-line bg-surface">
-                <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
+              <header className="sticky top-0 z-30 border-b border-line bg-canvas/85 backdrop-blur-md">
+                <div className="mx-auto flex h-12 max-w-[1480px] items-center justify-between px-4 sm:px-6">
                   <Link
                     to="/"
-                    className="flex items-center gap-2.5 rounded-lg"
+                    className="flex items-center gap-2 rounded-md"
                     aria-label="Lomi review desk home"
                   >
-                    <span className="flex size-8 items-center justify-center rounded-lg bg-accent text-white">
-                      <FileCheck2 className="size-5" aria-hidden="true" />
+                    <span className="flex size-6 items-center justify-center rounded-md bg-ink text-white">
+                      <FileCheck2 className="size-3.5" strokeWidth={2.25} aria-hidden="true" />
                     </span>
-                    <span className="text-lg font-bold tracking-[-0.03em] text-ink">Lomi</span>
+                    <span className="font-serif text-[17px] font-semibold tracking-tight text-ink">
+                      Lomi
+                    </span>
+                    <span className="ml-1 hidden text-sm text-faint sm:inline">/</span>
+                    <span className="hidden text-sm font-medium text-muted sm:inline">
+                      Review desk
+                    </span>
                   </Link>
-                  <div className="flex items-center gap-3">
-                    <span className="hidden text-sm text-muted sm:inline">Review desk</span>
-                    <span className="rounded-full bg-success-soft px-2.5 py-1 text-xs font-medium text-success">
-                      Human in the loop
+                  <div className="flex items-center gap-4 text-xs text-muted">
+                    <span className="hidden items-center gap-1.5 md:inline-flex">
+                      <span className="size-1.5 rounded-full bg-success" aria-hidden="true" />
+                      Every value traced to its source
                     </span>
                   </div>
                 </div>
               </header>
-              <main className="mx-auto max-w-7xl px-4 pb-16 sm:px-6 lg:px-8">
+              <main className="mx-auto max-w-[1480px] px-4 pb-16 sm:px-6">
                 <Routes>
                   <Route path="/" element={<DocumentsPage />} />
                   <Route path="/documents/:id" element={<DocumentDetailRoute />} />

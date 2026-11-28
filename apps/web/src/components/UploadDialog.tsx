@@ -85,7 +85,7 @@ export function UploadDialog({ open, onOpenChange, mode, onUploaded }: UploadDia
   return (
     <dialog
       ref={dialogRef}
-      className="m-auto w-[min(32rem,calc(100vw-2rem))] rounded-xl border border-line bg-surface p-0 text-ink shadow-xl backdrop:bg-ink/45"
+      className="m-auto w-[min(30rem,calc(100vw-2rem))] rounded-xl border border-line bg-surface p-0 text-ink shadow-pop"
       aria-labelledby="upload-title"
       onCancel={(event) => {
         if (pending) event.preventDefault();
@@ -93,9 +93,12 @@ export function UploadDialog({ open, onOpenChange, mode, onUploaded }: UploadDia
       }}
       onClose={resetAndClose}
     >
-      <div className="flex items-start justify-between gap-4 border-b border-line px-6 py-5">
+      <div className="flex items-start justify-between gap-4 border-b border-line px-5 py-4">
         <div>
-          <h2 id="upload-title" className="text-xl font-semibold tracking-tight text-ink">
+          <h2
+            id="upload-title"
+            className="font-serif text-xl font-semibold tracking-tight text-ink"
+          >
             {mode.kind === "document" ? "Upload a document" : "Upload a new version"}
           </h2>
           <p className="mt-1 text-sm leading-5 text-muted">
@@ -112,18 +115,18 @@ export function UploadDialog({ open, onOpenChange, mode, onUploaded }: UploadDia
           <X className="size-5" aria-hidden="true" />
         </button>
       </div>
-      <form onSubmit={onSubmit} className="space-y-5 px-6 py-6" aria-busy={pending}>
+      <form onSubmit={onSubmit} className="space-y-4 px-5 py-5" aria-busy={pending}>
         {mode.kind === "document" && (
           <>
             <div>
-              <label htmlFor="document-type" className="mb-1.5 block text-sm font-medium text-ink">
+              <label htmlFor="document-type" className="mb-1 block text-xs font-medium text-ink">
                 Document type <span className="text-danger">*</span>
               </label>
               <select
                 id="document-type"
                 value={type}
                 onChange={(event) => setType(event.target.value)}
-                className="min-h-11 w-full rounded-lg border border-line bg-surface px-3 text-sm text-ink"
+                className="h-9 w-full rounded-md border border-line-strong bg-surface px-3 text-sm text-ink shadow-card focus:border-accent focus:outline-none focus:ring-3 focus:ring-accent/15"
                 required
                 autoComplete="off"
                 disabled={pending}
@@ -134,7 +137,7 @@ export function UploadDialog({ open, onOpenChange, mode, onUploaded }: UploadDia
               </select>
             </div>
             <div>
-              <label htmlFor="document-title" className="mb-1.5 block text-sm font-medium text-ink">
+              <label htmlFor="document-title" className="mb-1 block text-xs font-medium text-ink">
                 Title <span className="font-normal text-muted">(optional)</span>
               </label>
               <input
@@ -142,7 +145,7 @@ export function UploadDialog({ open, onOpenChange, mode, onUploaded }: UploadDia
                 type="text"
                 value={title}
                 onChange={(event) => setTitle(event.target.value)}
-                className="min-h-11 w-full rounded-lg border border-line bg-surface px-3 text-sm text-ink placeholder:text-muted"
+                className="h-9 w-full rounded-md border border-line-strong bg-surface px-3 text-sm text-ink shadow-card focus:border-accent focus:outline-none focus:ring-3 focus:ring-accent/15 placeholder:text-muted"
                 placeholder="e.g. January supplier invoice"
                 autoComplete="off"
                 maxLength={200}
@@ -153,12 +156,12 @@ export function UploadDialog({ open, onOpenChange, mode, onUploaded }: UploadDia
           </>
         )}
         <div>
-          <span className="mb-1.5 block text-sm font-medium text-ink">
+          <span className="mb-1 block text-xs font-medium text-ink">
             PDF file <span className="text-danger">*</span>
           </span>
           <label
             className={cn(
-              "flex min-h-36 cursor-pointer flex-col items-center justify-center rounded-xl border border-dashed border-line bg-canvas px-4 py-6 text-center transition-colors duration-150 has-focus-visible:ring-2 has-focus-visible:ring-accent has-focus-visible:ring-offset-2",
+              "flex min-h-36 cursor-pointer flex-col items-center justify-center rounded-lg border border-dashed border-line-strong bg-canvas/60 px-4 py-6 hover:border-faint text-center transition-colors duration-150 has-focus-visible:ring-2 has-focus-visible:ring-accent has-focus-visible:ring-offset-2",
               dragging && "border-accent bg-accent-soft",
               file && "border-success bg-success-soft",
             )}
@@ -211,7 +214,7 @@ export function UploadDialog({ open, onOpenChange, mode, onUploaded }: UploadDia
             {error}
           </p>
         )}
-        <div className="flex flex-col-reverse gap-3 border-t border-line pt-5 sm:flex-row sm:justify-end">
+        <div className="flex flex-col-reverse gap-2 border-t border-line pt-4 sm:flex-row sm:justify-end">
           <Button onClick={resetAndClose} disabled={pending}>
             Cancel
           </Button>
