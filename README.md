@@ -4,6 +4,37 @@ PDFs come in, an LLM extracts the expected fields **with the exact quote each va
 
 The original brief is in [`docs/BRIEF.md`](docs/BRIEF.md). Design notes and the agent hand-off briefs are in [`docs/handoff/`](docs/handoff/).
 
+
+## What it looks like
+
+**The review queue.** Documents are grouped by what needs a reviewer. The invoice has a new version with 2 changed values; the market report has 6 values to review, one of them a gap.
+
+![Document list](docs/screenshots/01-list.png)
+
+**Reviewing a value.** Each value sits next to its quote, and the quote is highlighted in the document text with its line number. `A` approves and moves to the next value.
+
+![Reviewing invoice v1](docs/screenshots/02-review.png)
+
+**After the revised invoice (v2).** Only the 2 changed values need review, each shown beside v1's value and the fact that v1 was approved. The other 3 carried their approval over, even though v2 adds a paragraph that shifts the text.
+
+![Invoice v2: two changed, three carried over](docs/screenshots/03-revision.png)
+
+**A gap, never a guess.** The market report never mentions household income, so the value is stored as "not in document" with the model's reason.
+
+![Market report gap](docs/screenshots/04-gap.png)
+
+**The failure drills** (`scripts/drills/run-all.sh`, real model, about a minute):
+
+```
+PASS worker kill: recovered, no duplicates
+PASS redis flush: nothing lost, nothing stuck
+PASS duplicates: one document, one run, five values
+PASS failure is a state: failed -> retry -> extracted
+PASS supersede: newest wins, old kept, stale worker fenced
+PASS revision: 2 to re-review, 3 carried over
+All drills passed.
+```
+
 ---
 
 ## Run it
