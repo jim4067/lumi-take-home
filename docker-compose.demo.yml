@@ -1,0 +1,8 @@
+# Short timings for demos and drills, so recovery takes seconds instead of a minute:
+#   docker compose -f docker-compose.yml -f docker-compose.demo.yml up -d
+services:
+  worker:
+    environment:
+      LEASE_MS: "10000"
+      HEARTBEAT_MS: "3000"
+      RECONCILE_EVERY_MS: "3000"
