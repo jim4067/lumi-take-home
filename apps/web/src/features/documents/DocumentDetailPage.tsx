@@ -1,40 +1,29 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { DocumentDetail, Value } from "@lomi/contracts";
-import {
-  ArrowLeft,
-  CheckCircle2,
-  ChevronRight,
-  CircleAlert,
-  Clock3,
-  FilePlus2,
-  FileStack,
-  Inbox,
-  LoaderCircle,
-  Lock,
-  RotateCcw,
-  Sparkles,
-} from "lucide-react";
+import { ArrowRight, Check, Plus, RotateCcw, TriangleAlert } from "lucide-react";
 import { documentQueryOptions } from "../../lib/queries";
 import { useReviewMutation, useRetryDocument } from "../../lib/mutations";
 import { attentionBanner, sortValues } from "../../lib/review";
+import { formatRelative, humanizeType } from "../../lib/format";
 import {
   Button,
-  EmptyState,
   InlineError,
   Kbd,
   ReviewProgress,
   StatusChip,
-  TypeBadge,
   ValueSkeletons,
 } from "../../components/ui";
+import { needsReview, valueKind } from "../../components/review-meta";
 import { cn } from "../../lib/cn";
 import { UploadDialog } from "../../components/UploadDialog";
 import { DocumentText } from "./DocumentText";
 import { ValueCard } from "./ValueCard";
 
-function useElapsedSeconds(start: string, active: boolean) {
+const reducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+function useElapsed(start: string, active: boolean) {
   const [seconds, setSeconds] = useState(0);
   useEffect(() => {
     if (!active) return;
@@ -44,20 +33,23 @@ function useElapsedSeconds(start: string, active: boolean) {
     const interval = window.setInterval(update, 1000);
     return () => window.clearInterval(interval);
   }, [start, active]);
-  return seconds;
+  const mm = String(Math.floor(seconds / 60)).padStart(2, "0");
+  const ss = String(seconds % 60).padStart(2, "0");
+  return `${mm}:${ss}`;
 }
 
 function DetailSkeleton() {
-  const pulse = "animate-pulse rounded bg-sunken motion-reduce:animate-none";
   return (
-    <div className="pt-6" aria-label="Loading document" aria-busy="true">
-      <div className={cn(pulse, "h-3 w-40")} />
-      <div className={cn(pulse, "mt-5 h-9 w-1/2")} />
-      <div className={cn(pulse, "mt-4 h-8 w-64")} />
-      <div className={cn(pulse, "mt-6 h-14 rounded-xl")} />
-      <div className="mt-5 grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)]">
+    <div aria-label="Loading document" aria-busy="true">
+      <div className="tone h-2.5 w-40" />
+      <div className="tone mt-4 h-9 w-1/2" />
+      <div className="tone mt-4 h-6 w-56" />
+      <div className="mt-8 border-y-[1.5px] border-ink py-4">
+        <div className="tone h-11 w-2/3" />
+      </div>
+      <div className="mt-7 grid gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]">
         <ValueSkeletons />
-        <div className={cn(pulse, "h-[32rem] rounded-xl")} />
+        <div className="tone h-[28rem]" />
       </div>
     </div>
   );
@@ -65,44 +57,87 @@ function DetailSkeleton() {
 
 function ActiveStatus({ detail }: { detail: DocumentDetail }) {
   const active = detail.version.status === "queued" || detail.version.status === "extracting";
-  const elapsed = useElapsedSeconds(detail.version.updatedAt, active);
+  const elapsed = useElapsed(detail.version.updatedAt, active);
   if (!active) return null;
-  const extracting = detail.version.status === "extracting";
-  const steps = ["Queued", "Reading PDF & asking the model", "Verifying every quote"];
-  const current = extracting ? 1 : 0;
   return (
-    <div
-      className="flex flex-col gap-3 rounded-xl border border-accent/20 bg-accent-soft/70 px-4 py-3 sm:flex-row sm:items-center sm:justify-between"
-      role="status"
-    >
-      <div className="flex items-center gap-3">
-        <LoaderCircle
-          className="size-4 shrink-0 text-accent motion-safe:animate-spin"
-          aria-hidden="true"
-        />
-        <p className="text-sm font-medium text-ink">
-          {extracting ? "Extracting values and evidence" : "Waiting for a worker"}
-          <span className="ml-2 font-mono text-xs text-muted tabular">{elapsed}s</span>
-        </p>
+    <div className="mb-7 border-[1.5px] border-ink p-4" role="status" aria-live="polite">
+      <div className="mb-3 flex items-baseline justify-between">
+        <b className="text-lg font-extrabold">
+          {detail.version.status === "extracting" ? "Extracting" : "Queued"} v
+          {detail.version.versionNo}
+        </b>
+        <span className="eyebrow num">{elapsed}</span>
       </div>
-      <ol className="flex flex-wrap items-center gap-1.5 text-[11px] text-muted">
-        {steps.map((step, index) => (
-          <li key={step} className="flex items-center gap-1.5">
-            {index > 0 && <span className="h-px w-3 bg-line-strong" aria-hidden="true" />}
-            <span
-              className={cn(
-                "rounded-full px-2 py-0.5",
-                index < current && "text-accent",
-                index === current && "bg-accent font-medium text-white",
-              )}
-            >
-              {step}
-            </span>
-          </li>
-        ))}
-      </ol>
+      <div className="indeterminate" aria-hidden="true" />
+      <p className="mt-3 text-[13px] text-muted">
+        Values appear here automatically. You can leave this page.
+      </p>
     </div>
   );
+}
+
+function InkAlert({ title, body, action }: { title: string; body: string; action?: ReactNode }) {
+  return (
+    <div className="mb-7 flex items-center gap-3.5 bg-ink px-4 py-3.5 text-paper" role="alert">
+      <TriangleAlert className="size-4 shrink-0" strokeWidth={2.2} aria-hidden="true" />
+      <div className="min-w-0 flex-1">
+        <b className="text-[15px] font-bold">{title}</b>
+        <p className="mt-0.5 text-[13px] break-words opacity-75">{body}</p>
+      </div>
+      {action}
+    </div>
+  );
+}
+
+function SnapshotBanner({
+  body,
+  title,
+  action,
+}: {
+  title: string;
+  body: string;
+  action?: React.ReactNode;
+}) {
+  return (
+    <div className="mb-7 grid grid-cols-[44px_1fr_auto] items-center border-[1.5px] border-ink">
+      <span className="tone self-stretch border-r-[1.5px] border-ink" aria-hidden="true" />
+      <div className="px-3.5 py-2.5">
+        <b className="text-sm font-bold">{title}</b>
+        <p className="text-[13px] text-muted">{body}</p>
+      </div>
+      <div className="pr-3.5">{action}</div>
+    </div>
+  );
+}
+
+function lineOf(text: string | null, start: number | null) {
+  if (text === null || start === null) return null;
+  return text.slice(0, start).split("\n").length;
+}
+
+type FrozenOrder = { versionId: string; ids: string[]; carried: string[] };
+
+function isStale(frozen: FrozenOrder | null, detail: DocumentDetail) {
+  return (
+    !frozen ||
+    frozen.versionId !== detail.version.id ||
+    frozen.ids.length !== detail.values.length ||
+    detail.values.some((value) => !frozen.ids.includes(value.id))
+  );
+}
+
+/** Attention order on first sight; values already placed keep their place. */
+function freezeOrder(frozen: FrozenOrder | null, detail: DocumentDetail): FrozenOrder {
+  const same = frozen?.versionId === detail.version.id;
+  const present = new Set(detail.values.map((value) => value.id));
+  const ids = same ? frozen!.ids.filter((valueId) => present.has(valueId)) : [];
+  const carried = same ? [...frozen!.carried] : [];
+  for (const value of sortValues(detail.values)) {
+    if (ids.includes(value.id)) continue;
+    ids.push(value.id);
+    if (valueKind(value) === "carried") carried.push(value.id);
+  }
+  return { versionId: detail.version.id, ids, carried };
 }
 
 export function DocumentDetailPage() {
@@ -113,44 +148,77 @@ export function DocumentDetailPage() {
   const detailQuery = useQuery(documentQueryOptions(id, versionNo));
   const { data, isPlaceholderData } = detailQuery;
   const queryClient = useQueryClient();
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [selection, setSelection] = useState<{ versionId: string; id: string | null } | null>(null);
+  const [hoveredId, setHoveredId] = useState<string | null>(null);
   const [correctingId, setCorrectingId] = useState<string | null>(null);
   const [uploadOpen, setUploadOpen] = useState(false);
-  const [conflict, setConflict] = useState<string | null>(null);
+  const [conflict, setConflict] = useState(false);
   const selectRefs = useRef(new Map<string, HTMLButtonElement>());
   const retry = useRetryDocument(id);
   const onConflict = useCallback(() => {
-    setConflict("This version is no longer current. The latest version has been reloaded.");
+    setConflict(true);
     void queryClient.invalidateQueries({ queryKey: ["document", id] });
     void queryClient.invalidateQueries({ queryKey: ["documents"] });
   }, [id, queryClient]);
   const review = useReviewMutation(id, onConflict);
 
-  const values = useMemo(() => sortValues(data?.values ?? []), [data?.values]);
+  // Freeze the attention order per version, so reviewing a value never makes the list jump.
+  // Adjusted during render when the version or its set of values changes (no effect needed).
+  const [frozen, setFrozen] = useState<FrozenOrder | null>(null);
+  const order = data && isStale(frozen, data) ? freezeOrder(frozen, data) : frozen;
+  if (order !== frozen) setFrozen(order);
+  const { open, carried } = useMemo(() => {
+    if (!data || !order) return { open: [] as Value[], carried: [] as Value[] };
+    const byId = new Map(data.values.map((value) => [value.id, value]));
+    const ordered = order.ids.flatMap((valueId) => byId.get(valueId) ?? []);
+    return {
+      open: ordered.filter((value) => !order.carried.includes(value.id)),
+      carried: ordered.filter((value) => order.carried.includes(value.id)),
+    };
+  }, [data, order]);
+  const navOrder = useMemo(() => [...open, ...carried], [open, carried]);
+
   const canReview = Boolean(
     data?.version.isCurrent && data.version.status === "extracted" && !isPlaceholderData,
   );
+  const versionKey = data?.version.id ?? "";
 
-  const selectValue = useCallback((valueId: string, focus = false) => {
-    setSelectedId(valueId);
-    setCorrectingId((current) => (current && current !== valueId ? null : current));
-    if (focus) {
-      window.requestAnimationFrame(() => {
-        const element = selectRefs.current.get(valueId);
-        element?.focus({ preventScroll: true });
-        element?.scrollIntoView({ block: "nearest" });
-      });
-    }
-  }, []);
+  // Until the reviewer picks something, the first value that needs them is open.
+  const firstOpenId = canReview
+    ? (navOrder.find((value) => needsReview(valueKind(value)))?.id ?? null)
+    : null;
+  const selectedId = selection && selection.versionId === versionKey ? selection.id : firstOpenId;
+
+  const selectValue = useCallback(
+    (valueId: string, focus = false) => {
+      setSelection({ versionId: versionKey, id: valueId });
+      setCorrectingId((current) => (current && current !== valueId ? null : current));
+      if (focus) {
+        window.requestAnimationFrame(() => {
+          const element = selectRefs.current.get(valueId);
+          element?.focus({ preventScroll: true });
+          element
+            ?.closest("article")
+            ?.scrollIntoView({ block: "nearest", behavior: reducedMotion() ? "auto" : "smooth" });
+        });
+      }
+    },
+    [versionKey],
+  );
 
   const approve = useCallback(
     (value: Value) => {
-      // Carried-over reviews are already decided; re-approving would erase their provenance.
-      if (!canReview || value.reviewStatus === "approved" || value.reviewStatus === "carried_over")
-        return;
+      if (!canReview || !needsReview(valueKind(value))) return;
+      setSelection({ versionId: versionKey, id: value.id });
       review.mutate({ value, review: { action: "approve" } });
+      // Let the stamp land, then move on to the next value that still needs a reviewer.
+      const from = navOrder.findIndex((v) => v.id === value.id);
+      const next = [...navOrder.slice(from + 1), ...navOrder.slice(0, from)].find(
+        (v) => v.id !== value.id && needsReview(valueKind(v)),
+      );
+      if (next) window.setTimeout(() => selectValue(next.id, true), reducedMotion() ? 0 : 650);
     },
-    [canReview, review],
+    [canReview, navOrder, review, selectValue, versionKey],
   );
 
   useEffect(() => {
@@ -166,38 +234,39 @@ export function DocumentDetailPage() {
         setCorrectingId(null);
         return;
       }
-      if (!canReview || values.length === 0) return;
-      const currentIndex = values.findIndex((value) => value.id === selectedId);
+      if (event.key === "n" && data?.version.isCurrent) {
+        event.preventDefault();
+        setUploadOpen(true);
+        return;
+      }
+      if (navOrder.length === 0) return;
+      const index = navOrder.findIndex((value) => value.id === selectedId);
       if (event.key === "j" || event.key === "k") {
         event.preventDefault();
-        const direction = event.key === "j" ? 1 : -1;
-        const nextIndex =
-          currentIndex === -1 ? 0 : (currentIndex + direction + values.length) % values.length;
-        selectValue(values[nextIndex].id, true);
+        const step = event.key === "j" ? 1 : -1;
+        const next = index === -1 ? 0 : Math.min(navOrder.length - 1, Math.max(0, index + step));
+        selectValue(navOrder[next].id, true);
       }
-      if (event.key === "a" && currentIndex >= 0) {
+      if (!canReview || index < 0) return;
+      if (event.key === "a") {
         event.preventDefault();
-        approve(values[currentIndex]);
+        approve(navOrder[index]);
       }
-      if (event.key === "c" && currentIndex >= 0) {
+      if (event.key === "c") {
         event.preventDefault();
-        setCorrectingId(values[currentIndex].id);
+        setCorrectingId(navOrder[index].id);
       }
     }
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [approve, canReview, selectValue, selectedId, values]);
+  }, [approve, canReview, data?.version.isCurrent, navOrder, selectValue, selectedId]);
 
   if (detailQuery.isPending) return <DetailSkeleton />;
   if (detailQuery.isError && !data) {
     return (
-      <div className="py-10">
-        <Link
-          to="/"
-          className="mb-6 inline-flex items-center gap-1.5 rounded text-[13px] font-medium text-muted hover:text-ink"
-        >
-          <ArrowLeft className="size-3.5" aria-hidden="true" />
-          Back to queue
+      <div>
+        <Link to="/" className="link mb-6">
+          Documents
         </Link>
         <InlineError
           message={detailQuery.error.message}
@@ -208,305 +277,289 @@ export function DocumentDetailPage() {
   }
   if (!data) return null;
 
-  const banner = attentionBanner(data);
-  const allReviewed = (data.progress?.total ?? 0) > 0 && data.progress?.pending === 0;
+  const progress = data.progress;
+  const pending = progress?.pending ?? 0;
+  const changedCount = data.values.filter((v) => valueKind(v) === "changed").length;
+  const allReviewed = (progress?.total ?? 0) > 0 && pending === 0;
   const active = data.version.status === "queued" || data.version.status === "extracting";
+  const baseNo = data.version.baseVersionNo;
 
   function switchVersion(nextVersionNo: number) {
-    setSelectedId(null);
+    setSelection(null);
     setCorrectingId(null);
-    setConflict(null);
+    setConflict(false);
     setSearchParams({ version: String(nextVersionNo) });
   }
 
-  return (
-    <div className="pt-5">
-      <div className="flex items-center justify-between gap-4">
-        <nav
-          aria-label="Breadcrumb"
-          className="flex min-w-0 items-center gap-1.5 text-[13px] text-muted"
-        >
-          <Link
-            to="/"
-            className="inline-flex items-center gap-1 rounded font-medium transition-colors hover:text-ink"
-          >
-            <ArrowLeft className="size-3.5" aria-hidden="true" />
-            Queue
-          </Link>
-          <ChevronRight className="size-3.5 text-faint" aria-hidden="true" />
-          <span className="truncate font-mono text-xs text-faint">{data.document.id}</span>
-        </nav>
-        <Button size="sm" onClick={() => setUploadOpen(true)}>
-          <FilePlus2 className="size-3.5" aria-hidden="true" />
-          New version
-        </Button>
-      </div>
+  const renderCard = (value: Value) => (
+    <ValueCard
+      key={value.id}
+      value={value}
+      line={lineOf(data.version.parsedText, value.evidenceStart)}
+      versionNo={data.version.versionNo}
+      selected={selectedId === value.id}
+      hovered={hoveredId === value.id}
+      correcting={correctingId === value.id}
+      canReview={canReview}
+      saving={review.isPending && review.variables?.value.id === value.id}
+      selectRef={(element) => {
+        if (element) selectRefs.current.set(value.id, element);
+        else selectRefs.current.delete(value.id);
+      }}
+      onSelect={() => selectValue(value.id)}
+      onHover={(hovering) => setHoveredId(hovering ? value.id : null)}
+      onApprove={() => approve(value)}
+      onCorrectStart={() => {
+        selectValue(value.id);
+        setCorrectingId(value.id);
+      }}
+      onCorrectCancel={() => setCorrectingId(null)}
+      onCorrect={async (correctedValue, note) => {
+        await review.mutateAsync({ value, review: { action: "correct", correctedValue, note } });
+        setCorrectingId(null);
+      }}
+    />
+  );
 
-      <header className="mt-4 flex flex-col gap-5 border-b border-line pb-5 lg:flex-row lg:items-end lg:justify-between">
+  return (
+    <div>
+      <nav aria-label="Breadcrumb" className="eyebrow flex items-center gap-2.5 text-muted">
+        <Link to="/" className="hover:text-ink hover:underline">
+          Documents
+        </Link>
+        <span aria-hidden="true">/</span>
+        <span>{humanizeType(data.document.type)}</span>
+      </nav>
+
+      <div className="grid gap-6 pt-2.5 pb-6 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end">
         <div className="min-w-0">
-          <div className="mb-2 flex flex-wrap items-center gap-2">
-            <TypeBadge type={data.document.type} />
-            <StatusChip status={data.version.status} />
-            {!data.version.isCurrent && (
-              <span className="inline-flex items-center gap-1 rounded-full border border-line bg-subtle px-2 py-0.5 text-xs font-medium text-muted">
-                <Lock className="size-3" aria-hidden="true" />
-                Read-only snapshot
-              </span>
-            )}
-          </div>
-          <h1 className="max-w-3xl font-serif text-[30px] leading-tight font-semibold tracking-[-0.015em] break-words text-ink">
+          <h1 className="mt-2 text-[36px] leading-[1.1] font-extrabold tracking-[-0.02em] break-words">
             {data.document.title}
           </h1>
-          <div className="mt-4 flex flex-wrap items-center gap-3">
-            <div
-              className="inline-flex rounded-lg border border-line bg-surface p-0.5 shadow-card"
-              role="group"
-              aria-label="Document version"
-            >
+          <div className="mt-4 flex flex-wrap items-center gap-3.5">
+            <div className="flex" role="group" aria-label="Versions">
               {data.versions.map((version) => {
-                const isSelected = version.versionNo === data.version.versionNo;
-                const isCurrentVersion = version.versionNo === data.document.currentVersionNo;
+                const current = version.versionNo === data.version.versionNo;
+                const isLatest = version.versionNo === data.document.currentVersionNo;
                 return (
                   <button
                     key={version.id}
                     type="button"
-                    aria-pressed={isSelected}
+                    aria-pressed={current}
                     disabled={isPlaceholderData}
                     onClick={() => switchVersion(version.versionNo)}
                     className={cn(
-                      "inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-md px-2.5 text-[13px] font-medium transition-colors duration-150 disabled:cursor-wait",
-                      isSelected
-                        ? "bg-ink text-white"
-                        : "text-muted hover:bg-canvas hover:text-ink",
+                      "-mr-[1.5px] flex cursor-pointer items-center gap-2 border-[1.5px] border-ink px-3 py-[5px] text-[11px] font-bold tracking-[0.14em] uppercase disabled:cursor-wait",
+                      current ? "bg-ink text-paper" : "bg-paper hover:bg-wash",
                     )}
                   >
-                    <span className="font-mono">v{version.versionNo}</span>
-                    <span
-                      className={cn("text-[11px]", isSelected ? "text-white/65" : "text-faint")}
-                    >
-                      {isCurrentVersion
+                    V{version.versionNo}
+                    <small className="font-medium tracking-[0.08em] opacity-65">
+                      {isLatest
                         ? "current"
                         : version.status === "superseded"
                           ? "superseded"
                           : "read-only"}
-                    </span>
+                    </small>
                   </button>
                 );
               })}
             </div>
-            {isPlaceholderData && (
-              <span className="inline-flex items-center gap-1.5 text-xs text-accent">
-                <LoaderCircle className="size-3 motion-safe:animate-spin" aria-hidden="true" />
-                Loading version…
-              </span>
-            )}
+            <StatusChip
+              status={data.version.status}
+              suffix={`· ${formatRelative(data.version.updatedAt)}`}
+            />
           </div>
         </div>
-        <div className="w-full lg:w-[22rem]">
-          <ReviewProgress progress={data.progress} />
+        <div className="flex flex-col gap-3.5 lg:w-[380px] lg:items-end">
+          {data.version.isCurrent && (
+            <Button shortcut="N" onClick={() => setUploadOpen(true)}>
+              <Plus className="size-4" strokeWidth={2.2} aria-hidden="true" />
+              New version
+            </Button>
+          )}
+          {progress && (
+            <div className="w-full">
+              <ReviewProgress progress={progress} />
+            </div>
+          )}
         </div>
-      </header>
+      </div>
 
-      <div className="mt-5 space-y-3 empty:hidden">
-        {conflict && (
-          <div
-            className="flex flex-col gap-3 rounded-xl border border-pending/30 bg-pending-soft px-4 py-3 sm:flex-row sm:items-center sm:justify-between"
-            role="alert"
-          >
-            <p className="text-sm text-ink">{conflict}</p>
+      {conflict && (
+        <InkAlert
+          title="This version is no longer current."
+          body="A newer version was uploaded while you were reviewing. Nothing was saved."
+          action={
             <Button
               size="sm"
+              variant="inverse"
+              shortcut={<ArrowRight className="size-3.5" aria-hidden="true" />}
               onClick={() => {
+                setConflict(false);
                 setSearchParams({});
-                setConflict(null);
               }}
             >
-              Open latest version
+              Open latest
             </Button>
-          </div>
-        )}
-        {detailQuery.isError && (
+          }
+        />
+      )}
+      {detailQuery.isError && (
+        <div className="mb-7">
           <InlineError
             message={detailQuery.error.message}
             onRetry={() => void detailQuery.refetch()}
           />
-        )}
-        <ActiveStatus detail={data} />
-        {data.version.status === "failed" && (
-          <div
-            className="flex flex-col gap-3 rounded-xl border border-danger/25 bg-danger-soft px-4 py-3 sm:flex-row sm:items-center sm:justify-between"
-            role="alert"
-          >
-            <div className="flex items-start gap-3">
-              <CircleAlert className="mt-0.5 size-4 shrink-0 text-danger" aria-hidden="true" />
-              <div>
-                <p className="text-sm font-semibold text-danger">Extraction failed</p>
-                <p className="mt-0.5 font-mono text-xs text-ink">
-                  {data.version.lastError ?? "The worker could not extract this document."}
-                </p>
-              </div>
-            </div>
-            {data.version.isCurrent && (
+        </div>
+      )}
+      {review.error && !conflict && (
+        <div className="mb-7">
+          <InlineError message={review.error.message} />
+        </div>
+      )}
+      <ActiveStatus detail={data} />
+      {data.version.status === "failed" && (
+        <InkAlert
+          title="Extraction failed"
+          body={data.version.lastError ?? "The worker could not extract this document."}
+          action={
+            data.version.isCurrent && (
               <Button
-                variant="danger"
                 size="sm"
-                onClick={() => retry.mutate()}
+                variant="inverse"
                 loading={retry.isPending}
+                onClick={() => retry.mutate()}
               >
-                <RotateCcw className="size-3.5" aria-hidden="true" />
-                Retry extraction
+                <RotateCcw className="size-3.5" strokeWidth={2.4} aria-hidden="true" />
+                Retry
               </Button>
-            )}
-          </div>
-        )}
-        {data.version.status === "extracted" && (
+            )
+          }
+        />
+      )}
+      {data.version.status === "superseded" && (
+        <SnapshotBanner
+          title={`v${data.version.versionNo} was superseded before extraction finished.`}
+          body="A newer upload replaced it. It stays readable as a snapshot."
+          action={
+            <button
+              type="button"
+              className="link"
+              onClick={() => switchVersion(data.document.currentVersionNo)}
+            >
+              Go to v{data.document.currentVersionNo}
+            </button>
+          }
+        />
+      )}
+      {data.version.status === "extracted" && !data.version.isCurrent && (
+        <SnapshotBanner
+          title={`You're viewing v${data.version.versionNo}, a read-only snapshot.`}
+          body="Values and reviews exactly as they stood. Reviews here can't be changed."
+          action={
+            <button
+              type="button"
+              className="link"
+              onClick={() => switchVersion(data.document.currentVersionNo)}
+            >
+              Go to v{data.document.currentVersionNo}
+            </button>
+          }
+        />
+      )}
+      {data.version.status === "extracted" && data.version.isCurrent && (
+        <section
+          className="mb-7 grid grid-cols-[auto_minmax(0,1fr)] items-center gap-4 border-y-[1.5px] border-ink py-3.5 md:grid-cols-[auto_minmax(0,1fr)_auto]"
+          role="status"
+          aria-live="polite"
+        >
           <div
             className={cn(
-              "flex flex-col gap-3 rounded-xl border px-4 py-3 sm:flex-row sm:items-center sm:justify-between",
-              allReviewed
-                ? "border-success/20 bg-success-soft"
-                : "border-pending/25 bg-pending-soft",
+              "grid h-[46px] min-w-[46px] place-items-center px-2.5 text-[26px] font-extrabold num",
+              allReviewed ? "bg-ink text-paper" : "bg-pencil text-pencil-ink",
             )}
-            aria-live="polite"
           >
-            <div className="flex items-center gap-3">
-              <span
-                className={cn(
-                  "flex size-7 shrink-0 items-center justify-center rounded-full text-white",
-                  allReviewed ? "bg-success" : "bg-pending",
-                )}
-              >
-                {allReviewed ? (
-                  <CheckCircle2 className="size-4" aria-hidden="true" />
-                ) : (
-                  <Sparkles className="size-4" aria-hidden="true" />
-                )}
-              </span>
-              <div>
-                <p className="text-sm font-semibold text-ink">{banner}</p>
-                <p className="text-xs text-muted">
-                  {!data.version.isCurrent
-                    ? "A read-only snapshot of this version and its reviews, exactly as they stood."
-                    : allReviewed
-                      ? "Nothing left to do on this version."
-                      : "Changed values and gaps are pinned to the top."}
-                </p>
-              </div>
-            </div>
-            {canReview && !allReviewed ? (
-              <div
-                className="hidden items-center gap-1.5 text-[11px] text-muted sm:flex"
-                aria-label="Keyboard shortcuts"
-              >
-                <Kbd>J</Kbd>
-                <Kbd>K</Kbd>
-                <span className="mr-1.5">move</span>
-                <Kbd>A</Kbd>
-                <span className="mr-1.5">approve</span>
-                <Kbd>C</Kbd>
-                <span>correct</span>
-              </div>
+            {allReviewed ? (
+              <Check className="size-5" strokeWidth={2.6} aria-label="Done" />
             ) : (
-              !data.version.isCurrent && (
-                <Button size="sm" onClick={() => switchVersion(data.document.currentVersionNo)}>
-                  Open v{data.document.currentVersionNo}
-                </Button>
-              )
+              changedCount || pending
             )}
           </div>
-        )}
-        {data.version.status === "superseded" && (
-          <div className="flex items-center gap-2 rounded-xl border border-line bg-subtle px-4 py-3 text-sm text-muted">
-            <FileStack className="size-4 shrink-0" aria-hidden="true" />A newer upload replaced this
-            version before extraction finished. It stays available as a read-only snapshot.
+          <div>
+            <p className="text-[19px] leading-tight font-bold">{attentionBanner(data)}</p>
+            <p className="text-[13px] text-muted">
+              {allReviewed
+                ? "Nothing needs you on this version."
+                : changedCount > 0
+                  ? `${progress?.carriedOver ?? 0} carried over unchanged. Old and new values are side by side.`
+                  : "Gaps and open values are listed first."}
+            </p>
           </div>
-        )}
-      </div>
-
-      <div className="mt-5 grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)]">
-        <section aria-labelledby="values-heading" className="min-w-0">
-          <div className="mb-2.5 flex items-center justify-between gap-3 px-1">
-            <h2 id="values-heading" className="text-[13px] font-semibold text-ink">
-              Extracted values{" "}
-              <span className="font-normal text-faint tabular">{values.length}</span>
-            </h2>
-            <span className="text-[11px] text-muted">
-              {canReview
-                ? "Ordered by what needs you"
-                : !data.version.isCurrent
-                  ? "Switch to the current version to review"
-                  : ""}
-            </span>
-          </div>
-          {review.error && (
-            <div className="mb-3">
-              <InlineError message={review.error.message} />
-            </div>
-          )}
-
-          {active ? (
-            <EmptyState
-              icon={Clock3}
-              title="Values are on their way"
-              description="Extraction usually takes a few seconds. Values, quotes and progress fill in here without a refresh."
-            />
-          ) : data.version.status === "failed" ? (
-            <EmptyState
-              icon={CircleAlert}
-              title="No values from this attempt"
-              description="Retry extraction to process this version again, or open an earlier version above."
-            />
-          ) : values.length === 0 ? (
-            <EmptyState
-              icon={Inbox}
-              title="No values were extracted"
-              description="There are no fields to review on this version. Try a new version if the source file was incomplete."
-              action={<Button onClick={() => setUploadOpen(true)}>Upload a new version</Button>}
-            />
-          ) : (
-            <div className="space-y-3">
-              {values.map((value, index) => (
-                <div
-                  key={value.id}
-                  className="animate-rise"
-                  style={{ animationDelay: `${Math.min(index, 8) * 35}ms` }}
-                >
-                  <ValueCard
-                    value={value}
-                    selected={selectedId === value.id}
-                    correcting={correctingId === value.id}
-                    canReview={canReview}
-                    saving={review.isPending && review.variables?.value.id === value.id}
-                    selectRef={(element) => {
-                      if (element) selectRefs.current.set(value.id, element);
-                      else selectRefs.current.delete(value.id);
-                    }}
-                    onSelect={() => selectValue(value.id)}
-                    onApprove={() => approve(value)}
-                    onCorrectStart={() => setCorrectingId(value.id)}
-                    onCorrectCancel={() => setCorrectingId(null)}
-                    onCorrect={async (correctedValue, note) => {
-                      await review.mutateAsync({
-                        value,
-                        review: { action: "correct", correctedValue, note },
-                      });
-                      setCorrectingId(null);
-                    }}
-                  />
-                </div>
-              ))}
+          {!allReviewed && (
+            <div
+              className="hidden items-center gap-1.5 text-xs text-muted md:flex"
+              aria-label="Keyboard shortcuts"
+            >
+              <Kbd>J</Kbd>
+              <Kbd>K</Kbd>
+              <span className="mr-2">move</span>
+              <Kbd>A</Kbd>
+              <span className="mr-2">approve</span>
+              <Kbd>C</Kbd>
+              <span className="mr-2">correct</span>
+              <Kbd>Esc</Kbd>
+              <span>cancel</span>
             </div>
           )}
         </section>
-        <div className="min-w-0">
-          <DocumentText
-            text={data.version.parsedText}
-            values={values}
-            selectedId={selectedId}
-            onSelect={selectValue}
-            versionNo={data.version.versionNo}
-          />
-        </div>
+      )}
+
+      <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]">
+        <section aria-label="Extracted values" className="min-w-0">
+          <div className="flex items-baseline justify-between border-b-[1.5px] border-ink pb-2.5">
+            <h2 className="eyebrow">
+              Extracted values <span className="text-faint num">{data.values.length}</span>
+            </h2>
+            <span className="eyebrow text-faint">
+              {canReview ? "Needs you first" : data.version.isCurrent ? "" : "Read-only"}
+            </span>
+          </div>
+
+          {active ? (
+            <ValueSkeletons />
+          ) : data.values.length === 0 ? (
+            <p className="py-6 text-muted">
+              {data.version.status === "failed"
+                ? "No values from this attempt. Retry extraction, or open an earlier version."
+                : "No values on this version."}
+            </p>
+          ) : (
+            <>
+              {open.map(renderCard)}
+              {carried.length > 0 && (
+                <div className="eyebrow mt-6 flex items-center justify-between border-b border-track py-2 text-muted">
+                  <span className="flex items-center">
+                    <i className="tone-fine mr-2 inline-block h-2.5 w-7" aria-hidden="true" />
+                    Carried over{baseNo ? ` from v${baseNo}` : ""} · {carried.length}
+                  </span>
+                  <span className="text-faint">Quote unchanged</span>
+                </div>
+              )}
+              {carried.map(renderCard)}
+            </>
+          )}
+        </section>
+
+        <DocumentText
+          text={data.version.parsedText}
+          values={data.values}
+          selectedId={selectedId}
+          hoveredId={hoveredId}
+          onSelect={selectValue}
+          onHover={setHoveredId}
+          versionNo={data.version.versionNo}
+        />
       </div>
 
       <UploadDialog
@@ -514,9 +567,9 @@ export function DocumentDetailPage() {
         onOpenChange={setUploadOpen}
         mode={{ kind: "version", documentId: id, documentTitle: data.document.title }}
         onUploaded={(response) => {
-          setSelectedId(null);
+          setSelection(null);
           setCorrectingId(null);
-          setConflict(null);
+          setConflict(false);
           setSearchParams({ version: String(response.version.versionNo) });
         }}
       />

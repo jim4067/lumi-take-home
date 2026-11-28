@@ -1,27 +1,24 @@
 import { useEffect, useMemo, useRef } from "react";
-import { FileSearch } from "lucide-react";
-import type { ReviewStatus, Value } from "@lomi/contracts";
+import type { Value } from "@lomi/contracts";
 import { splitTextByEvidence, type TextSegment } from "../../lib/highlights";
-import { EmptyState } from "../../components/ui";
-import { reviewMeta } from "../../components/review-meta";
+import { markClass, valueKind, type ValueKind } from "../../components/review-meta";
 import { cn } from "../../lib/cn";
 
 interface DocumentTextProps {
   text: string | null;
   values: Value[];
   selectedId: string | null;
+  hoveredId: string | null;
   onSelect: (id: string, focus?: boolean) => void;
+  onHover: (id: string | null) => void;
   versionNo: number;
 }
 
-const legend: ReviewStatus[] = ["pending", "approved", "corrected", "carried_over"];
-
-/** Split segments into lines so the sheet can show line numbers without touching offsets. */
+/** Split offset-based segments into lines for line numbers; offsets are untouched. */
 function toLines(segments: TextSegment[]) {
   const lines: TextSegment[][] = [[]];
   for (const segment of segments) {
-    const parts = segment.text.split("\n");
-    parts.forEach((part, index) => {
+    segment.text.split("\n").forEach((part, index) => {
       if (index > 0) lines.push([]);
       if (part) lines[lines.length - 1].push({ ...segment, text: part });
     });
@@ -29,116 +26,148 @@ function toLines(segments: TextSegment[]) {
   return lines;
 }
 
-export function DocumentText({ text, values, selectedId, onSelect, versionNo }: DocumentTextProps) {
-  const containerRef = useRef<HTMLDivElement>(null);
-  const statusById = useMemo(
-    () => new Map(values.map((value) => [value.id, value.reviewStatus])),
-    [values],
-  );
+const legend: Array<{ kind: ValueKind; label: string; swatch: string }> = [
+  { kind: "changed", label: "Changed", swatch: "bg-pencil-2" },
+  { kind: "pending", label: "Needs review", swatch: "bg-pencil" },
+  { kind: "approved", label: "Approved", swatch: "h-2 border-b-[1.5px] border-ink" },
+  {
+    kind: "corrected",
+    label: "Corrected",
+    swatch: "h-2 border-b-[1.5px] border-dotted border-pencil-ink",
+  },
+  {
+    kind: "carried",
+    label: "Carried over",
+    swatch: "tone-fine shadow-[inset_0_0_0_1px_var(--color-track)]",
+  },
+];
+
+export function DocumentText({
+  text,
+  values,
+  selectedId,
+  hoveredId,
+  onSelect,
+  onHover,
+  versionNo,
+}: DocumentTextProps) {
+  const bodyRef = useRef<HTMLDivElement>(null);
+  const kindById = useMemo(() => new Map(values.map((v) => [v.id, valueKind(v)])), [values]);
   const lines = useMemo(
     () => (text === null ? [] : toLines(splitTextByEvidence(text, values))),
     [text, values],
   );
-  const quoted = values.filter((value) => value.evidenceStart !== null).length;
+  const present = new Set(kindById.values());
+  const scrollTarget = hoveredId ?? selectedId;
 
   useEffect(() => {
-    if (!selectedId || !containerRef.current) return;
-    const container = containerRef.current;
-    const highlight = Array.from(container.querySelectorAll<HTMLElement>("[data-value-ids]")).find(
-      (element) => element.dataset.valueIds?.split(" ").includes(selectedId),
+    const body = bodyRef.current;
+    if (!scrollTarget || !body || body.scrollHeight <= body.clientHeight) return;
+    const mark = Array.from(body.querySelectorAll<HTMLElement>("[data-value-ids]")).find((el) =>
+      el.dataset.valueIds?.split(" ").includes(scrollTarget),
     );
-    if (!highlight) return;
-    const containerBox = container.getBoundingClientRect();
-    const highlightBox = highlight.getBoundingClientRect();
-    if (
-      highlightBox.top < containerBox.top + 48 ||
-      highlightBox.bottom > containerBox.bottom - 48
-    ) {
-      container.scrollTo({
-        top: container.scrollTop + highlightBox.top - containerBox.top - container.clientHeight / 2,
-        behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
-      });
-    }
-  }, [selectedId]);
+    if (!mark) return;
+    const bodyBox = body.getBoundingClientRect();
+    const markBox = mark.getBoundingClientRect();
+    if (markBox.top > bodyBox.top + 40 && markBox.bottom < bodyBox.bottom - 40) return;
+    body.scrollTo({
+      top: body.scrollTop + markBox.top - bodyBox.top - body.clientHeight / 2,
+      behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
+    });
+  }, [scrollTarget]);
 
   if (text === null) {
     return (
-      <section aria-label="Source document">
-        <EmptyState
-          icon={FileSearch}
-          title="Source text is not ready"
-          description="The parsed text and evidence highlights will appear here after extraction."
-        />
-      </section>
+      <aside className="border-[1.5px] border-ink" aria-label="Source document">
+        <div className="tone h-64" />
+        <p className="border-t-[1.5px] border-ink px-3.5 py-2.5 text-[13px] text-muted">
+          The source text and its highlighted quotes appear after extraction.
+        </p>
+      </aside>
     );
   }
 
   return (
-    <section
-      className="overflow-hidden rounded-xl border border-line bg-sunken/70 lg:sticky lg:top-16"
+    <aside
+      className="border-[1.5px] border-ink bg-paper lg:sticky lg:top-[84px]"
       aria-labelledby="source-heading"
     >
-      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-2.5">
-        <div className="flex items-baseline gap-2">
-          <h2 id="source-heading" className="text-[13px] font-semibold text-ink">
-            Source document
-          </h2>
-          <span className="font-mono text-[11px] text-muted">
-            v{versionNo} · {quoted} quotes · {text.length.toLocaleString()} chars
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b-[1.5px] border-ink px-3.5 py-2.5">
+        <h2 id="source-heading" className="eyebrow">
+          Source{" "}
+          <span className="text-faint">
+            · v{versionNo} · {lines.length} lines
           </span>
-        </div>
-        <ul className="flex flex-wrap items-center gap-x-3 gap-y-1" aria-label="Highlight legend">
-          {legend.map((status) => (
-            <li key={status} className="inline-flex items-center gap-1 text-[11px] text-muted">
-              <span
-                className={cn("h-2.5 w-3 rounded-[2px]", reviewMeta[status].mark)}
-                aria-hidden="true"
-              />
-              {reviewMeta[status].label}
-            </li>
-          ))}
+        </h2>
+        <ul className="flex flex-wrap gap-x-3.5 gap-y-1 text-xs text-muted" aria-label="Legend">
+          {legend
+            .filter(
+              (item) => present.has(item.kind) || (item.kind === "pending" && present.has("gap")),
+            )
+            .map((item) => (
+              <li key={item.kind} className="flex items-center">
+                <i
+                  className={cn("mr-1.5 inline-block h-2.5 w-3", item.swatch)}
+                  aria-hidden="true"
+                />
+                {item.label}
+              </li>
+            ))}
         </ul>
       </div>
       <div
-        ref={containerRef}
-        className="max-h-[36rem] overflow-auto px-3 pb-3 lg:max-h-[calc(100vh-7.5rem)] sm:px-5 sm:pb-5"
+        ref={bodyRef}
+        className="relative max-h-[70vh] overflow-auto py-3.5 font-mono text-[12px] leading-[1.85] lg:max-h-[calc(100vh-160px)]"
       >
-        <div className="paper-sheet mx-auto max-w-[46rem] rounded-sm py-6 pr-5 shadow-sheet sm:py-8 sm:pr-8">
-          <pre className="font-mono text-[12px] leading-[1.75] text-source">
-            {lines.map((line, lineIndex) => (
-              <div key={lineIndex} className="grid grid-cols-[2.75rem_minmax(0,1fr)]">
+        <pre className="m-0 font-[inherit]">
+          {lines.map((line, index) => {
+            const on = selectedId !== null && line.some((s) => s.valueIds.includes(selectedId));
+            return (
+              <div key={index} className="grid grid-cols-[46px_minmax(0,1fr)]">
                 <span
-                  className="pr-3 text-right text-[10px] leading-[2.1] text-faint/80 select-none tabular"
+                  className={cn(
+                    "relative border-r border-track pr-3 text-right select-none num",
+                    on ? "font-medium text-ink" : "text-faint",
+                  )}
                   aria-hidden="true"
                 >
-                  {lineIndex + 1}
+                  {index + 1}
+                  {on && (
+                    <span className="absolute top-1 -right-0.5 bottom-1 w-[3px] bg-pencil-ink" />
+                  )}
                 </span>
-                <span className="pl-4 whitespace-pre-wrap break-words">
+                <span className="pr-4 pl-3.5 whitespace-pre">
                   {line.length === 0
-                    ? " "
+                    ? " "
                     : line.map((segment, segmentIndex) => {
                         if (segment.valueIds.length === 0) {
                           return <span key={segmentIndex}>{segment.text}</span>;
                         }
-                        const selected =
-                          selectedId !== null && segment.valueIds.includes(selectedId);
-                        const ownerId = selected ? selectedId : segment.valueIds[0];
-                        const status = statusById.get(ownerId) ?? "pending";
+                        const ownerId =
+                          selectedId && segment.valueIds.includes(selectedId)
+                            ? selectedId
+                            : hoveredId && segment.valueIds.includes(hoveredId)
+                              ? hoveredId
+                              : segment.valueIds[0];
+                        const kind = kindById.get(ownerId) ?? "pending";
+                        const isOn = ownerId === selectedId;
+                        const isHover = ownerId === hoveredId && !isOn;
                         return (
                           <button
                             key={segmentIndex}
                             type="button"
                             data-value-ids={segment.valueIds.join(" ")}
-                            aria-pressed={selected}
-                            title={reviewMeta[status].label}
+                            aria-pressed={isOn}
                             className={cn(
-                              "inline cursor-pointer rounded-[3px] text-source box-decoration-clone transition-[background-color,box-shadow,color] duration-150",
-                              selected
-                                ? "bg-accent text-white shadow-[0_0_0_2px_rgb(47_84_235/0.25)]"
-                                : cn(reviewMeta[status].mark, "hover:brightness-95"),
+                              "cursor-pointer py-px",
+                              markClass[kind],
+                              isOn && "outline-2 outline-offset-1 outline-ink",
+                              isHover &&
+                                "outline-[1.5px] outline-offset-1 outline-ink outline-dashed",
                             )}
                             onClick={() => onSelect(ownerId, true)}
-                            onMouseEnter={() => onSelect(ownerId)}
+                            onMouseEnter={() => onHover(ownerId)}
+                            onMouseLeave={() => onHover(null)}
                           >
                             {segment.text}
                           </button>
@@ -146,10 +175,10 @@ export function DocumentText({ text, values, selectedId, onSelect, versionNo }: 
                       })}
                 </span>
               </div>
-            ))}
-          </pre>
-        </div>
+            );
+          })}
+        </pre>
       </div>
-    </section>
+    </aside>
   );
 }

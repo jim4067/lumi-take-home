@@ -82,10 +82,16 @@ export function UploadDialog({ open, onOpenChange, mode, onUploaded }: UploadDia
     }
   }
 
+  const types = [
+    { value: "invoice", label: "Invoice" },
+    { value: "lease", label: "Lease" },
+    { value: "market_report", label: "Market report" },
+  ];
+
   return (
     <dialog
       ref={dialogRef}
-      className="m-auto w-[min(30rem,calc(100vw-2rem))] rounded-xl border border-line bg-surface p-0 text-ink shadow-pop"
+      className="m-auto w-[min(30rem,calc(100vw-2rem))] border-[1.5px] border-ink bg-paper p-0 text-ink shadow-[8px_8px_0_var(--color-ink)]"
       aria-labelledby="upload-title"
       onCancel={(event) => {
         if (pending) event.preventDefault();
@@ -93,77 +99,76 @@ export function UploadDialog({ open, onOpenChange, mode, onUploaded }: UploadDia
       }}
       onClose={resetAndClose}
     >
-      <div className="flex items-start justify-between gap-4 border-b border-line px-5 py-4">
-        <div>
-          <h2
-            id="upload-title"
-            className="font-serif text-xl font-semibold tracking-tight text-ink"
-          >
-            {mode.kind === "document" ? "Upload a document" : "Upload a new version"}
+      <div className="flex items-center justify-between gap-4 border-b-[1.5px] border-ink px-[18px] py-3.5">
+        <div className="min-w-0">
+          <h2 id="upload-title" className="text-xl font-extrabold">
+            {mode.kind === "document" ? "Upload document" : "Upload new version"}
           </h2>
-          <p className="mt-1 text-sm leading-5 text-muted">
-            {mode.kind === "document" ? "Add a PDF for extraction and review." : mode.documentTitle}
-          </p>
+          {mode.kind === "version" && (
+            <p className="truncate text-[13px] text-muted">{mode.documentTitle}</p>
+          )}
         </div>
         <button
           type="button"
-          className="-m-2 inline-flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-lg text-muted transition-colors duration-150 hover:bg-subtle hover:text-ink"
+          className="grid size-8 shrink-0 cursor-pointer place-items-center border-[1.5px] border-ink bg-paper hover:bg-wash"
           onClick={resetAndClose}
           aria-label="Close upload dialog"
           disabled={pending}
         >
-          <X className="size-5" aria-hidden="true" />
+          <X className="size-4" aria-hidden="true" />
         </button>
       </div>
-      <form onSubmit={onSubmit} className="space-y-4 px-5 py-5" aria-busy={pending}>
-        {mode.kind === "document" && (
-          <>
-            <div>
-              <label htmlFor="document-type" className="mb-1 block text-xs font-medium text-ink">
-                Document type <span className="text-danger">*</span>
+      <form onSubmit={onSubmit} aria-busy={pending}>
+        <div className="grid gap-4 p-[18px]">
+          {mode.kind === "document" && (
+            <>
+              <div className="grid gap-1.5">
+                <span className="eyebrow" id="document-type-label">
+                  Type
+                </span>
+                <div className="flex" role="group" aria-labelledby="document-type-label">
+                  {types.map((option) => (
+                    <button
+                      key={option.value}
+                      type="button"
+                      aria-pressed={type === option.value}
+                      disabled={pending}
+                      onClick={() => setType(option.value)}
+                      className={cn(
+                        "-ml-[1.5px] h-9 flex-1 cursor-pointer border-[1.5px] border-ink text-[11px] font-bold tracking-[0.12em] uppercase first:ml-0",
+                        type === option.value ? "bg-ink text-paper" : "bg-paper hover:bg-wash",
+                      )}
+                    >
+                      {option.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <label className="grid gap-1.5">
+                <span className="eyebrow">
+                  Title{" "}
+                  <span className="font-normal tracking-normal text-faint normal-case">
+                    optional
+                  </span>
+                </span>
+                <input
+                  id="document-title"
+                  type="text"
+                  value={title}
+                  onChange={(event) => setTitle(event.target.value)}
+                  className="field-input"
+                  placeholder="Defaults to the file name"
+                  autoComplete="off"
+                  maxLength={200}
+                  disabled={pending}
+                />
               </label>
-              <select
-                id="document-type"
-                value={type}
-                onChange={(event) => setType(event.target.value)}
-                className="h-9 w-full rounded-md border border-line-strong bg-surface px-3 text-sm text-ink shadow-card focus:border-accent focus:outline-none focus:ring-3 focus:ring-accent/15"
-                required
-                autoComplete="off"
-                disabled={pending}
-              >
-                <option value="invoice">Invoice</option>
-                <option value="lease">Lease</option>
-                <option value="market_report">Market report</option>
-              </select>
-            </div>
-            <div>
-              <label htmlFor="document-title" className="mb-1 block text-xs font-medium text-ink">
-                Title <span className="font-normal text-muted">(optional)</span>
-              </label>
-              <input
-                id="document-title"
-                type="text"
-                value={title}
-                onChange={(event) => setTitle(event.target.value)}
-                className="h-9 w-full rounded-md border border-line-strong bg-surface px-3 text-sm text-ink shadow-card focus:border-accent focus:outline-none focus:ring-3 focus:ring-accent/15 placeholder:text-muted"
-                placeholder="e.g. January supplier invoice"
-                autoComplete="off"
-                maxLength={200}
-                disabled={pending}
-              />
-              <p className="mt-1.5 text-xs text-muted">Defaults to the file name.</p>
-            </div>
-          </>
-        )}
-        <div>
-          <span className="mb-1 block text-xs font-medium text-ink">
-            PDF file <span className="text-danger">*</span>
-          </span>
+            </>
+          )}
           <label
             className={cn(
-              "flex min-h-36 cursor-pointer flex-col items-center justify-center rounded-lg border border-dashed border-line-strong bg-canvas/60 px-4 py-6 hover:border-faint text-center transition-colors duration-150 has-focus-visible:ring-2 has-focus-visible:ring-accent has-focus-visible:ring-offset-2",
-              dragging && "border-accent bg-accent-soft",
-              file && "border-success bg-success-soft",
+              "grid cursor-pointer justify-items-center gap-1.5 border-[1.5px] border-dashed border-ink px-[18px] py-[26px] text-center has-focus-visible:outline-2 has-focus-visible:outline-pencil-ink",
+              (dragging || file) && "tone",
             )}
             onDragOver={(event) => {
               event.preventDefault();
@@ -182,49 +187,49 @@ export function UploadDialog({ open, onOpenChange, mode, onUploaded }: UploadDia
               aria-describedby={error ? "upload-error" : "file-hint"}
             />
             {file ? (
-              <FileUp className="mb-3 size-7 text-success" aria-hidden="true" />
+              <FileUp className="size-[22px]" aria-hidden="true" />
             ) : (
-              <UploadCloud className="mb-3 size-7 text-accent" aria-hidden="true" />
+              <UploadCloud className="size-[22px]" aria-hidden="true" />
             )}
             {file ? (
               <>
-                <span className="max-w-full truncate text-sm font-semibold text-ink">
-                  {file.name}
-                </span>
-                <span className="mt-1 text-xs text-muted">
-                  {formatFileSize(file.size)} · Choose another file
+                <b className="max-w-full truncate bg-paper px-1 text-[15px]">{file.name}</b>
+                <span className="bg-paper px-1 text-[13px] text-muted">
+                  {formatFileSize(file.size)} · choose another
                 </span>
               </>
             ) : (
               <>
-                <span className="text-sm font-semibold text-ink">Drop a PDF here, or browse</span>
-                <span id="file-hint" className="mt-1 text-xs text-muted">
-                  One PDF per upload
+                <b className="text-[15px]">Drop a PDF here</b>
+                <span id="file-hint" className="text-[13px] text-muted">
+                  or <span className="link">browse files</span>
                 </span>
               </>
             )}
           </label>
+          {error && (
+            <p
+              id="upload-error"
+              className="flex items-center gap-2 bg-ink px-3 py-2 text-[13px] text-paper"
+              role="alert"
+            >
+              {error}
+            </p>
+          )}
         </div>
-        {error && (
-          <p
-            id="upload-error"
-            className="rounded-lg bg-danger-soft px-3 py-2 text-sm text-danger"
-            role="alert"
-          >
-            {error}
-          </p>
-        )}
-        <div className="flex flex-col-reverse gap-2 border-t border-line pt-4 sm:flex-row sm:justify-end">
-          <Button onClick={resetAndClose} disabled={pending}>
+        <div className="flex items-center justify-end gap-5 border-t border-track px-[18px] py-3.5">
+          <Button variant="link" onClick={resetAndClose} disabled={pending}>
             Cancel
           </Button>
-          <Button type="submit" variant="primary" loading={pending} disabled={!file}>
-            <FileUp className="size-4" aria-hidden="true" />
-            {pending
-              ? "Uploading…"
-              : mode.kind === "document"
-                ? "Upload document"
-                : "Upload version"}
+          <Button
+            type="submit"
+            size="sm"
+            variant="primary"
+            shortcut="↵"
+            loading={pending}
+            disabled={!file}
+          >
+            {pending ? "Uploading" : "Upload"}
           </Button>
         </div>
       </form>

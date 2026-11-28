@@ -44,29 +44,28 @@ function ToastMessage({ toast, onDismiss }: { toast: Toast; onDismiss: () => voi
   return (
     <div
       className={cn(
-        "pointer-events-auto flex items-start gap-3 rounded-xl border bg-surface p-4 shadow-lg",
-        tone === "error" ? "border-danger/30" : "border-line",
+        "pointer-events-auto flex items-start gap-3 border-[1.5px] border-ink p-3.5 shadow-[5px_5px_0_var(--color-ink)]",
+        tone === "error" ? "bg-ink text-paper" : "bg-paper",
       )}
       role={tone === "error" ? "alert" : "status"}
     >
       <Icon
         className={cn(
           "mt-0.5 size-5 shrink-0",
-          tone === "success" && "text-success",
-          tone === "error" && "text-danger",
-          tone === "info" && "text-accent",
+          tone === "success" && "text-pencil-ink",
+          tone === "info" && "text-pencil-ink",
         )}
         aria-hidden="true"
       />
       <div className="min-w-0 flex-1">
-        <p className="text-sm font-semibold text-ink">{toast.title}</p>
+        <p className="text-sm font-bold">{toast.title}</p>
         {toast.description && (
-          <p className="mt-1 text-sm leading-5 text-muted">{toast.description}</p>
+          <p className="mt-0.5 text-[13px] leading-5 opacity-70">{toast.description}</p>
         )}
       </div>
       <button
         type="button"
-        className="-m-2 inline-flex min-h-10 min-w-10 cursor-pointer items-center justify-center rounded-lg text-muted transition-colors duration-150 hover:bg-subtle hover:text-ink"
+        className="-m-1.5 inline-flex size-8 cursor-pointer items-center justify-center opacity-60 hover:opacity-100"
         onClick={onDismiss}
         aria-label="Dismiss notification"
       >

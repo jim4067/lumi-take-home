@@ -1,14 +1,28 @@
 import type { ButtonHTMLAttributes, ReactNode } from "react";
-import { Check, CircleAlert, FileText, LoaderCircle, type LucideIcon } from "lucide-react";
-import type { Progress, ReviewStatus, VersionStatus } from "@lomi/contracts";
+import {
+  Ban,
+  Check,
+  CircleDashed,
+  Clock3,
+  History,
+  LoaderCircle,
+  Pencil,
+  TriangleAlert,
+  ArrowLeftRight,
+  type LucideIcon,
+} from "lucide-react";
+import type { Progress, VersionStatus } from "@lomi/contracts";
 import { humanizeType } from "../lib/format";
-import { reviewMeta } from "./review-meta";
 import { cn } from "../lib/cn";
+import { kindLabel, type ValueKind } from "./review-meta";
 
 interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
-  variant?: "primary" | "secondary" | "ghost" | "danger" | "accent";
+  /** primary = solid ink box, secondary = outlined box, ghost/link = underlined text. */
+  variant?: "primary" | "secondary" | "ghost" | "link" | "danger" | "inverse";
   size?: "xs" | "sm" | "md";
   loading?: boolean;
+  /** Keyboard shortcut shown in the right-hand cell (boxes) or as a key cap (links). */
+  shortcut?: ReactNode;
 }
 
 export function Button({
@@ -16,129 +30,165 @@ export function Button({
   variant = "secondary",
   size = "md",
   loading = false,
+  shortcut,
   disabled,
   children,
   type = "button",
   ...props
 }: ButtonProps) {
+  const isLink = variant === "ghost" || variant === "link";
+  const spinner = loading && (
+    <LoaderCircle className="size-3.5 motion-safe:animate-spin" aria-hidden="true" />
+  );
+  if (isLink) {
+    return (
+      <button
+        type={type}
+        className={cn("link", className)}
+        disabled={disabled || loading}
+        aria-busy={loading || undefined}
+        {...props}
+      >
+        {spinner}
+        {children}
+        {shortcut && <Kbd>{shortcut}</Kbd>}
+      </button>
+    );
+  }
   return (
     <button
       type={type}
       className={cn(
-        "inline-flex shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-md font-medium whitespace-nowrap transition-[background-color,border-color,color,box-shadow,transform] duration-150 select-none active:translate-y-px disabled:cursor-not-allowed disabled:opacity-50 disabled:active:translate-y-0",
-        size === "xs" && "h-7 px-2.5 text-xs",
-        size === "sm" && "h-8 px-3 text-[13px]",
-        size === "md" && "h-9 px-3.5 text-sm",
-        variant === "primary" &&
-          "bg-ink text-white shadow-[inset_0_1px_0_rgb(255_255_255/0.12)] hover:bg-ink-soft",
-        variant === "accent" && "bg-accent text-white hover:bg-accent-hover",
-        variant === "secondary" &&
-          "border border-line-strong bg-surface text-ink shadow-card hover:border-faint hover:bg-canvas",
-        variant === "ghost" && "text-muted hover:bg-sunken hover:text-ink",
-        variant === "danger" && "bg-danger text-white hover:bg-danger-hover",
+        "btn",
+        size !== "md" && "btn-sm",
+        variant === "primary" && "btn-solid",
+        variant === "inverse" && "btn-inverse",
         className,
       )}
       disabled={disabled || loading}
       aria-busy={loading || undefined}
       {...props}
     >
-      {loading && <LoaderCircle className="size-3.5 motion-safe:animate-spin" aria-hidden="true" />}
-      {children}
+      <span className="btn-lbl">
+        {spinner}
+        {children}
+      </span>
+      {shortcut && (
+        <span className="btn-cell" aria-hidden="true">
+          {shortcut}
+        </span>
+      )}
     </button>
   );
 }
 
 export function Kbd({ children }: { children: ReactNode }) {
-  return (
-    <kbd className="inline-flex h-5 min-w-5 items-center justify-center rounded border border-line-strong border-b-2 bg-surface px-1 font-mono text-[10px] font-medium text-ink-soft">
-      {children}
-    </kbd>
-  );
+  return <kbd className="kbd">{children}</kbd>;
 }
 
-const statusLabels: Record<VersionStatus, string> = {
-  queued: "Queued",
-  extracting: "Extracting",
-  extracted: "Extracted",
-  failed: "Failed",
-  superseded: "Superseded",
+const versionStatus: Record<VersionStatus, { label: string; icon: LucideIcon }> = {
+  queued: { label: "Queued", icon: Clock3 },
+  extracting: { label: "Extracting", icon: LoaderCircle },
+  extracted: { label: "Extracted", icon: Check },
+  failed: { label: "Failed", icon: TriangleAlert },
+  superseded: { label: "Superseded", icon: History },
 };
 
-/** Version status: a dot (pulsing while active) plus the word, never colour alone. */
-export function StatusChip({ status }: { status: VersionStatus }) {
-  const active = status === "queued" || status === "extracting";
+/** Version status: icon + word in plain ink; failure is bold, never colour alone. */
+export function StatusChip({ status, suffix }: { status: VersionStatus; suffix?: string }) {
+  const { label, icon: Icon } = versionStatus[status];
   return (
     <span
       className={cn(
-        "inline-flex w-fit items-center gap-1.5 rounded-full border px-2 py-0.5 text-xs font-medium whitespace-nowrap",
-        status === "queued" && "border-line bg-surface text-muted",
-        status === "extracting" && "border-accent/25 bg-accent-soft text-accent",
-        status === "extracted" && "border-success/20 bg-success-soft text-success",
-        status === "failed" && "border-danger/25 bg-danger-soft text-danger",
-        status === "superseded" && "border-line bg-subtle text-faint",
+        "inline-flex items-center gap-1.5 text-[13px] whitespace-nowrap",
+        status === "failed" ? "font-semibold text-ink" : "text-muted",
+        status === "extracting" && "text-pencil-ink",
       )}
       aria-live="polite"
     >
-      {status === "failed" ? (
-        <CircleAlert className="size-3" aria-hidden="true" />
-      ) : (
-        <span className="relative flex size-1.5" aria-hidden="true">
-          {active && (
-            <span className="absolute inline-flex size-full rounded-full bg-current opacity-60 motion-safe:animate-ping" />
-          )}
-          <span className="relative inline-flex size-1.5 rounded-full bg-current" />
-        </span>
-      )}
-      {statusLabels[status]}
+      <Icon
+        className={cn("size-3.5", status === "extracting" && "motion-safe:animate-spin")}
+        strokeWidth={2.4}
+        aria-hidden="true"
+      />
+      {label}
+      {suffix && <span className="text-faint">{suffix}</span>}
     </span>
   );
 }
 
-export function ReviewChip({ status }: { status: ReviewStatus }) {
-  const meta = reviewMeta[status];
-  const Icon = meta.icon;
+const kindIcon: Record<ValueKind, LucideIcon> = {
+  gap: Ban,
+  changed: ArrowLeftRight,
+  pending: CircleDashed,
+  approved: Check,
+  corrected: Pencil,
+  carried: History,
+};
+
+/** Open work is a blue-pencil label; finished work (approved/corrected) is a stamp. */
+export function ReviewChip({
+  kind,
+  fresh = false,
+  label,
+}: {
+  kind: ValueKind;
+  fresh?: boolean;
+  label?: string;
+}) {
+  const Icon = kindIcon[kind];
+  const text = label ?? kindLabel[kind];
+  if (kind === "approved" || kind === "corrected") {
+    return (
+      <span className={cn("stamp", fresh && "stamp-fresh")}>
+        <Icon className="size-3" strokeWidth={2.6} aria-hidden="true" />
+        {text}
+      </span>
+    );
+  }
   return (
     <span
       className={cn(
-        "inline-flex w-fit items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold whitespace-nowrap",
-        meta.soft,
-        meta.text,
+        "eyebrow inline-flex items-center gap-1.5 text-[10.5px] tracking-[0.14em] whitespace-nowrap",
+        kind === "carried" ? "text-faint" : "text-pencil-ink",
       )}
     >
-      <Icon className="size-3" strokeWidth={2.5} aria-hidden="true" />
-      {meta.label}
+      <Icon className="size-3" strokeWidth={2.6} aria-hidden="true" />
+      {text}
     </span>
   );
 }
 
 export function TypeBadge({ type }: { type: string }) {
-  return (
-    <span className="inline-flex w-fit items-center gap-1 rounded border border-line bg-surface px-1.5 py-px text-[11px] font-medium tracking-wide text-muted uppercase">
-      <FileText className="size-3" aria-hidden="true" />
-      {humanizeType(type)}
-    </span>
-  );
+  return <span className="eyebrow text-muted">{humanizeType(type)}</span>;
 }
 
 export function VersionTag({ versionNo, muted = false }: { versionNo: number; muted?: boolean }) {
   return (
-    <span
-      className={cn(
-        "inline-flex items-center rounded px-1.5 py-px font-mono text-[11px] font-semibold tabular",
-        muted ? "bg-subtle text-muted" : "bg-ink text-white",
-      )}
-    >
-      v{versionNo}
+    <span className={cn("tag num", muted ? "border-track text-muted" : "bg-ink text-paper")}>
+      V{versionNo}
     </span>
   );
 }
 
-const segmentsFor = (progress: Progress) => [
-  { key: "approved", label: "approved", count: progress.approved, className: "bg-success" },
-  { key: "corrected", label: "corrected", count: progress.corrected, className: "bg-corrected" },
-  { key: "carried", label: "carried over", count: progress.carriedOver, className: "bg-carried" },
-  { key: "pending", label: "pending", count: progress.pending, className: "bg-pending" },
-];
+function ProgressBar({ progress, className }: { progress: Progress; className?: string }) {
+  const pct = (count: number) => `${(count / Math.max(progress.total, 1)) * 100}%`;
+  const reviewed = progress.total - progress.pending;
+  return (
+    <div
+      className={cn("flex h-1.5 bg-track", className)}
+      role="progressbar"
+      aria-label={`${progress.approved} approved, ${progress.corrected} corrected, ${progress.carriedOver} carried over, ${progress.pending} pending`}
+      aria-valuemin={0}
+      aria-valuemax={progress.total}
+      aria-valuenow={reviewed}
+    >
+      <span className="h-full bg-ink" style={{ width: pct(progress.approved) }} />
+      <span className="h-full bg-pencil-ink" style={{ width: pct(progress.corrected) }} />
+      <span className="tone-strong h-full" style={{ width: pct(progress.carriedOver) }} />
+    </div>
+  );
+}
 
 export function ReviewProgress({
   progress,
@@ -148,126 +198,125 @@ export function ReviewProgress({
   compact?: boolean;
 }) {
   if (!progress) {
-    return <p className="text-xs text-faint">Values appear after extraction</p>;
+    return (
+      <div className="w-full">
+        <p className="mb-2 text-[13px] text-faint">No values yet</p>
+        <div className="h-1.5 bg-track" />
+      </div>
+    );
   }
   const reviewed = progress.total - progress.pending;
-  const segments = segmentsFor(progress);
   const done = progress.total > 0 && progress.pending === 0;
-  return (
-    <div className="w-full min-w-40">
-      <div className="mb-1.5 flex items-baseline justify-between gap-3">
-        <p className="text-xs text-muted tabular">
-          <span className="font-semibold text-ink">{reviewed}</span>/{progress.total} reviewed
-        </p>
-        {done ? (
-          <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-success">
-            <Check className="size-3" strokeWidth={3} aria-hidden="true" />
-            Done
+
+  if (compact) {
+    return (
+      <div className="w-full">
+        <div className="mb-2 flex items-center justify-between gap-3 text-[13px]">
+          <span className="num">
+            {reviewed}/{progress.total} reviewed
           </span>
-        ) : (
-          <span className="text-[11px] font-semibold text-pending tabular">
-            {progress.pending} to review
-          </span>
-        )}
-      </div>
-      <div
-        className="flex h-1.5 gap-px overflow-hidden rounded-full bg-sunken"
-        role="progressbar"
-        aria-label="Review progress"
-        aria-valuemin={0}
-        aria-valuemax={progress.total}
-        aria-valuenow={reviewed}
-      >
-        {segments.map((segment) =>
-          segment.count > 0 ? (
-            <span
-              key={segment.key}
-              className={cn("h-full transition-[width] duration-500 ease-out", segment.className)}
-              style={{ width: `${(segment.count / progress.total) * 100}%` }}
-              title={`${segment.count} ${segment.label}`}
-            />
-          ) : null,
-        )}
-      </div>
-      {!compact && (
-        <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-muted tabular">
-          {segments.map((segment) => (
-            <span key={segment.key} className="inline-flex items-center gap-1">
-              <span className={cn("size-1.5 rounded-full", segment.className)} aria-hidden="true" />
-              {segment.count} {segment.label}
+          {done ? (
+            <span className="inline-flex items-center gap-1 font-bold">
+              <Check className="size-3" strokeWidth={3} aria-hidden="true" />
+              Done
             </span>
-          ))}
+          ) : progress.changed > 0 ? (
+            <span className="inline-flex items-center gap-1 font-bold text-pencil-ink">
+              <ArrowLeftRight className="size-3" strokeWidth={2.6} aria-hidden="true" />
+              {progress.changed} changed
+            </span>
+          ) : (
+            <span className="inline-flex items-center gap-1 font-bold text-pencil-ink">
+              <CircleDashed className="size-3" strokeWidth={2.6} aria-hidden="true" />
+              {progress.pending} to review
+              {progress.gaps > 0 && ` · ${progress.gaps} ${progress.gaps === 1 ? "gap" : "gaps"}`}
+            </span>
+          )}
         </div>
-      )}
+        <ProgressBar progress={progress} />
+      </div>
+    );
+  }
+
+  const swatch = "mr-1.5 inline-block h-2.5 w-3 align-[-1px]";
+  return (
+    <div className="w-full">
+      <ProgressBar progress={progress} />
+      <div className="mt-2 flex flex-wrap gap-x-3.5 gap-y-1 text-xs text-muted num">
+        <span>
+          <i className={cn(swatch, "bg-ink")} aria-hidden="true" />
+          {progress.approved} approved
+        </span>
+        <span>
+          <i className={cn(swatch, "bg-pencil-ink")} aria-hidden="true" />
+          {progress.corrected} corrected
+        </span>
+        <span>
+          <i className={cn(swatch, "tone-strong")} aria-hidden="true" />
+          {progress.carriedOver} carried
+        </span>
+        <span>
+          <i className={cn(swatch, "bg-track")} aria-hidden="true" />
+          {progress.pending} pending
+        </span>
+      </div>
     </div>
   );
 }
 
 export function InlineError({ message, onRetry }: { message: string; onRetry?: () => void }) {
   return (
-    <div className="rounded-lg border border-danger/25 bg-danger-soft px-4 py-3" role="alert">
-      <div className="flex items-start gap-3">
-        <CircleAlert className="mt-0.5 size-4 shrink-0 text-danger" aria-hidden="true" />
-        <div className="min-w-0 flex-1">
-          <p className="text-sm font-semibold text-danger">Something needs attention</p>
-          <p className="mt-0.5 text-sm break-words text-ink">{message}</p>
-          {onRetry && (
-            <Button className="mt-3" size="sm" onClick={onRetry}>
-              Try again
-            </Button>
-          )}
-        </div>
+    <div className="flex items-center gap-3.5 bg-ink px-4 py-3.5 text-paper" role="alert">
+      <TriangleAlert className="size-4 shrink-0" aria-hidden="true" />
+      <div className="min-w-0 flex-1">
+        <p className="text-[15px] font-bold">Something went wrong</p>
+        <p className="mt-0.5 text-[13px] break-words opacity-75">{message}</p>
       </div>
+      {onRetry && (
+        <Button size="sm" variant="inverse" onClick={onRetry}>
+          Try again
+        </Button>
+      )}
     </div>
   );
 }
 
 export function EmptyState({
-  icon: Icon = FileText,
+  eyebrow,
   title,
   description,
   action,
 }: {
   icon?: LucideIcon;
+  eyebrow?: string;
   title: string;
   description: string;
   action?: ReactNode;
 }) {
   return (
-    <div className="flex flex-col items-center rounded-xl border border-dashed border-line-strong bg-surface/60 px-6 py-14 text-center">
-      <span className="mb-4 rounded-lg border border-line bg-surface p-2.5 text-muted shadow-card">
-        <Icon className="size-5" aria-hidden="true" />
-      </span>
-      <h2 className="text-[15px] font-semibold text-ink">{title}</h2>
-      <p className="mt-1.5 max-w-sm text-sm leading-6 text-muted">{description}</p>
+    <div className="border-[1.5px] border-dashed border-ink px-7 py-9">
+      {eyebrow && <p className="eyebrow text-muted">{eyebrow}</p>}
+      <h2 className="mt-2 mb-1.5 text-[26px] leading-tight font-extrabold tracking-[-0.015em]">
+        {title}
+      </h2>
+      <p className="text-muted">{description}</p>
       {action && <div className="mt-5">{action}</div>}
     </div>
   );
 }
 
-const pulse = "animate-pulse rounded bg-sunken motion-reduce:animate-none";
+function Tone({ className, width }: { className: string; width?: string }) {
+  return <div className={cn("tone mb-2.5", className)} style={width ? { width } : undefined} />;
+}
 
 export function DocumentSkeletons() {
   return (
-    <div
-      className="overflow-hidden rounded-xl border border-line bg-surface shadow-card"
-      aria-label="Loading documents"
-      aria-busy="true"
-    >
-      {Array.from({ length: 3 }, (_, index) => (
-        <div
-          key={index}
-          className="grid grid-cols-[1.6fr_0.6fr_1fr] items-center gap-8 border-b border-line px-5 py-4 last:border-0"
-        >
-          <div className="space-y-2">
-            <div className={cn(pulse, "h-4 w-2/3")} />
-            <div className={cn(pulse, "h-3 w-20")} />
-          </div>
-          <div className={cn(pulse, "h-5 w-24 rounded-full")} />
-          <div className="space-y-2">
-            <div className={cn(pulse, "h-3 w-1/2")} />
-            <div className={cn(pulse, "h-1.5 w-full rounded-full")} />
-          </div>
+    <div aria-label="Loading documents" aria-busy="true" className="border-t-[1.5px] border-ink">
+      {[64, 52, 58].map((width) => (
+        <div key={width} className="border-b border-track py-4">
+          <Tone className="h-2.5 w-[18%]" />
+          <Tone className="h-4" width={`${width}%`} />
+          <Tone className="mb-0 h-1.5 w-[40%]" />
         </div>
       ))}
     </div>
@@ -276,15 +325,11 @@ export function DocumentSkeletons() {
 
 export function ValueSkeletons() {
   return (
-    <div className="space-y-3" aria-label="Loading extracted values" aria-busy="true">
-      {Array.from({ length: 4 }, (_, index) => (
-        <div key={index} className="space-y-3 rounded-xl border border-line bg-surface p-4">
-          <div className="flex justify-between">
-            <div className={cn(pulse, "h-3 w-28")} />
-            <div className={cn(pulse, "h-5 w-20 rounded-full")} />
-          </div>
-          <div className={cn(pulse, "h-6 w-40")} />
-          <div className={cn(pulse, "h-10")} />
+    <div aria-label="Loading extracted values" aria-busy="true">
+      {[0, 1, 2, 3].map((index) => (
+        <div key={index} className="border-b border-track px-4 py-4">
+          <Tone className="h-2.5 w-[28%]" />
+          <Tone className="mb-0 h-4 w-[45%]" />
         </div>
       ))}
     </div>
@@ -293,9 +338,5 @@ export function ValueSkeletons() {
 
 export function ReviewNote({ note }: { note: string | null }) {
   if (!note) return null;
-  return (
-    <p className="mt-2 border-l-2 border-line-strong pl-2.5 text-xs leading-5 text-muted italic">
-      “{note}”
-    </p>
-  );
+  return <p className="mb-3.5 border-l-2 border-track pl-2.5 text-[13px]">{note}</p>;
 }
