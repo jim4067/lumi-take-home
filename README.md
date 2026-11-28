@@ -26,14 +26,44 @@ Without an API key everything still starts. Extractions end visibly `failed: ANT
 
 Ports: web `8080`, API `3000`. Postgres and Redis are published on `55432` / `56379` so they don't clash with local installs. Override any of them with `WEB_HOST_PORT`, `API_HOST_PORT`, `POSTGRES_HOST_PORT` or `REDIS_HOST_PORT`.
 
-### Failure drills (the brief's, all handled)
+### Failure drills: scripted, re-runnable
+
+Every behaviour the brief says you'll test has a script in [`scripts/drills/`](scripts/drills/). Each one drives the running stack with curl, checks Postgres directly, and prints PASS or FAIL. The drills restart the worker with the short timings in [`docker-compose.demo.yml`](docker-compose.demo.yml) (10 s lease), so recovery takes seconds instead of a minute.
 
 ```sh
-docker compose kill worker && docker compose up -d worker    # killed mid-extraction
+docker compose up -d
+scripts/drills/run-all.sh      # about 1 minute; needs bash, curl, jq, node; costs a few cents of LLM calls
+```
+
+| Drill | What the brief asks | What the script proves |
+|---|---|---|
+| [`01-worker-kill.sh`](scripts/drills/01-worker-kill.sh) | A restart must not lose work | SIGKILL mid-extraction → stuck in `extracting` → lease expires → reconciler re-queues → finished as a later attempt, with exactly 5 values and 1 successful run |
+| [`02-redis-flush.sh`](scripts/drills/02-redis-flush.sh) | A Redis flush is not a disaster | A fingerprint of every version status, value, review and run is identical after `FLUSHALL` and `docker compose restart`; a job that was only in Redis is re-created and extracted |
+| [`03-duplicates.sh`](scripts/drills/03-duplicates.sh) | Extracting twice must not duplicate values | 5 concurrent identical uploads → 1 document (one 202, four 200 `deduplicated`); re-uploading as a version is a no-op; mashing Retry → 409; 5 extra jobs pushed into Redis are all skipped by the claim → still 1 LLM run, 5 values |
+| [`04-failure-retry.sh`](scripts/drills/04-failure-retry.sh) | A failure is a state, not an exception | A broken API key → `failed: LLM authentication failed: check ANTHROPIC_API_KEY`, with the failed run recorded → fix the key, press Retry → `extracted` |
+| [`05-supersede.sh`](scripts/drills/05-supersede.sh) | A new version while the previous one is extracting | v3 arrives mid-extraction of v2 → v2 `superseded`, its worker fenced out (0 values written), v3 diffed against v1. A version superseded while still queued is never claimed and costs no LLM call |
+| [`06-revision.sh`](scripts/drills/06-revision.sh) | The revised invoice leaves exactly the changed values | The fixture v1 is approved; after the fixture v2, `due_date` and `total_amount` are pending with v1's values beside them, the other 3 carried over; v1 stays readable and reviewing it returns 409 |
+
+The manual version of the two headline drills:
+
+```sh
+docker compose kill worker && docker compose up -d worker
 docker compose exec redis redis-cli FLUSHALL && docker compose restart
 ```
 
-Every document ends either completed or visibly `failed` with a Retry button. Nothing is ever stuck in `extracting`. Queued work is re-enqueued on the worker's first reconcile pass, right at boot. Work that was mid-extraction waits for its lease to expire (60 s) and the next reconcile tick (15 s), so it can take up to about 75 s. `LEASE_MS` and `RECONCILE_EVERY_MS` tune both.
+With the default timings, work that was mid-extraction waits for its lease to expire (60 s) and the next reconcile tick (15 s), so it can take up to about 75 s.
+
+### Verified with the real model (2026-11-28, `claude-opus-5-5`)
+
+From an empty database (`docker compose down -v && docker compose up`), all three seeded documents extracted in about 4 s each:
+
+- **Invoice:** all 5 fields, 0 gaps (`total_amount = 5230.29` from `Total Due: $5,230.29`).
+- **Lease:** all 5, including `term_months = 24` from "twenty-four (24)" and `lease_start = 2025-03-01` from "commencing on March 1, 2025".
+- **Market report:** 5 values, and `median_household_income` stored as a gap: "The document does not mention median household income."
+- **Revised invoice:** exactly `due_date` and `total_amount` pending, 3 carried over.
+- `scripts/drills/run-all.sh` passed twice in a row against the real model.
+
+If extractions fail with "ANTHROPIC_API_KEY is not set" even though `.env` has it: Docker Compose prefers shell variables over `.env`, so an exported-but-empty `ANTHROPIC_API_KEY` in your shell wins. Run `unset ANTHROPIC_API_KEY`, then `docker compose up -d worker`.
 
 ### Local development
 
@@ -65,6 +95,8 @@ packages/
   extraction/  PDF → text, prompt, Claude extractor, fake extractor.
   queue/       Queue name, deterministic job ids, enqueue that never throws or hangs.
   config/      Shared tsconfig.
+scripts/
+  drills/      Re-runnable failure drills against the running stack (bash + curl + jq).
 ```
 
 Why these boundaries:
@@ -170,6 +202,7 @@ A review carries over to version N+1 **iff the new value equals the old value (c
 | New version while the previous is extracting | **Supersede** | The old version is kept and readable, but its fenced commit fails, so it writes nothing and stops spending tokens. Carry-over diffs against the latest *extracted* version. Rejecting is hostile; queueing makes reviewers review a stale version. |
 | Store parsed text or re-parse | Store, once per version | Offsets must index into exactly the text that was validated, even after a parser upgrade. A test fails if the parser's output drifts from the snapshots. |
 | Polling vs streaming | Polling, only while something is queued/extracting, with weak ETags (unchanged polls are 304s) | A document changes state two or three times on a scale of seconds. SSE would add fan-out across API replicas and reconnect logic for no visible gain. |
+| How a PDF reaches the server | Multipart upload straight to the API (20 MB cap, checked by its `%PDF-` magic bytes) | The files are a page each, and what must not block an upload is the LLM, not the bytes. Pre-signed uploads to object storage add a service, a three-step upload and orphan cleanup for no gain at this size. At scale they're the first thing I'd add (see below). |
 | Duplicate uploads | Content hash (sha256) per document | Identical bytes return the existing version: no row, no job, no LLM call. Hashing a PDF costs about 0.1 ms; the call it skips costs seconds and money. |
 | Runtime | Node 24 + Hono | The brief says Node. Hono keeps the code on Web standards so the runtime stays swappable. Throughput is bounded by Postgres queries and the provider's rate limits, not the runtime. |
 | ORM | Drizzle | Conditional `UPDATE … WHERE … RETURNING`, partial unique indexes and `ON CONFLICT` are first-class, and those are the whole concurrency story. |
@@ -192,7 +225,7 @@ A review carries over to version N+1 **iff the new value equals the old value (c
 
 ## At 10,000 documents
 
-- **Blob storage:** PDF bytes move from Postgres `bytea` to S3/GCS (still content-addressed); Postgres keeps the hash.
+- **Blob storage and uploads:** PDF bytes move from Postgres `bytea` to S3/GCS (still content-addressed), and the browser uploads with a pre-signed URL so file traffic never touches the API. Postgres keeps the hash.
 - **Throughput is the provider's rate limit:**
   - Add a token-bucket limiter shared by the workers.
   - Use the Message Batches API (half the cost) for non-urgent backfills.
